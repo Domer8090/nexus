@@ -10,6 +10,7 @@ import { api, useApi } from "@/lib/client";
 import { MODE_INFO, UI_MODES } from "@/lib/modes";
 import { CONCISE_LABELS, PREFERENCE_LABELS, type ConciseMode, type PermissionSet, type Preference, type Settings } from "@/lib/types";
 import { LimitResets } from "@/components/limit-resets";
+import { PhonePairing } from "@/components/phone-pairing";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -76,7 +77,7 @@ function KeepRunning({ st, patch, notify }: { st: Settings; patch: (p: Partial<S
   );
 }
 
-type Tab = "general" | "agents" | "mac" | "data";
+type Tab = "general" | "agents" | "mac" | "phone" | "data";
 
 export function SettingsView() {
   const s = useApi<{ settings: Settings }>("/api/settings");
@@ -105,7 +106,7 @@ export function SettingsView() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <PageHeader title="Settings" pixel="Settings" heading="Settings on this computer" sub="Kept in SQLite in ~/.nexus. API keys and sign-in tokens are never stored there." />
-      <Segmented<Tab> label="Settings section" value={tab} onChange={setTab} options={[{ value: "general", label: "General" }, { value: "agents", label: "Agents" }, { value: "mac", label: "This Mac" }, { value: "data", label: "Data" }]} />
+      <Segmented<Tab> label="Settings section" value={tab} onChange={setTab} options={[{ value: "general", label: "General" }, { value: "agents", label: "Agents" }, { value: "mac", label: "This Mac" }, { value: "phone", label: "Phone" }, { value: "data", label: "Data" }]} />
       {!st ? (
         <Spinner />
       ) : (
@@ -117,6 +118,10 @@ export function SettingsView() {
               <Button onClick={() => patchSettings({ onboarded: false }).catch((e: Error) => setToast(e.message))}>Answer the first questions again</Button>
               <Button onClick={() => patchSettings({ toured: [] }).then(() => setToast("The tour opens on Home.")).catch((e: Error) => setToast(e.message))}>Show tours again</Button>
             </div>
+          </Section>}
+
+          {tab === "phone" && <Section title="Nexus for iPhone">
+            <PhonePairing />
           </Section>}
 
           {tab === "agents" && <Section title="Usage limit resets">

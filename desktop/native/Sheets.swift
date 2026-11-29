@@ -146,10 +146,20 @@ struct PatchView: View {
 // MARK: Ask a friend
 
 struct HelpResp: Decodable {
-  struct Engines: Decodable { let backboard: Bool; let local: Bool }
+  struct Engines: Decodable { let backboard: Bool; let local: Bool; let auto: Bool?; let first: String? }
   let help: HelpState?
   let engines: Engines?
 }
+func quickName(_ id: String?) -> String {
+  switch id {
+  case "backboard": return "Backboard"
+  case "claude-code": return "Claude Haiku through your Claude sign-in"
+  case "codex": return "Codex through your ChatGPT sign-in"
+  case "ollama": return "Ollama on this Mac"
+  default: return "your fastest model"
+  }
+}
+
 struct PacketResp: Decodable { let help: HelpState; let html: String }
 struct ExplainResp: Decodable { let explanation: Explanation }
 
@@ -216,9 +226,9 @@ struct FriendSheet: View {
         Button { Task { await explain() } } label: {
           if busy { ProgressView().controlSize(.small) } else { Label("Explain This Change", systemImage: "graduationcap") }
         }
-        .buttonStyle(.borderedProminent).disabled(busy || engines == nil || (engines?.local == false && engines?.backboard == false))
+        .buttonStyle(.borderedProminent).disabled(busy || engines?.auto != true)
       }
-      Text(engines?.backboard == true ? "Uses Backboard. Secrets and secret files are removed first." : "Runs on this Mac with Ollama.").font(.callout).foregroundStyle(.secondary)
+      Text(engines?.auto == true ? "Uses \(quickName(engines?.first)), in about 5 seconds. Secrets and secret files are removed first." : "Sign in to Claude Code or Codex in Agents first. No local model is needed.").font(.callout).foregroundStyle(.secondary)
       if let x = explanation ?? help?.explanation {
         Text(x.summary).font(.title3)
         ForEach(Array(x.how.enumerated()), id: \.offset) { i, h in Text("\(i + 1). \(h)") }
@@ -299,7 +309,7 @@ struct FriendSheet: View {
     busy = true; error = nil
     defer { busy = false }
     do {
-      let r = try await API.post("/api/sessions/\(session.id)/explain", ["reader": reader, "engine": engines?.backboard == true ? "backboard" : "local"], as: ExplainResp.self)
+      let r = try await API.post("/api/sessions/\(session.id)/explain", ["reader": reader, "engine": "auto"], as: ExplainResp.self)
       explanation = r.explanation
       await load()
     } catch { self.error = error.localizedDescription }

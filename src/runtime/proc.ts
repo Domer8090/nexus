@@ -106,10 +106,10 @@ export function run(exe: AllowedExe, args: string[], opts: { cwd?: string; timeo
 }
 
 /** Long-running process in its own process group so cancel stops its children too. */
-export function spawnLong(exe: AllowedExe, args: string[], cwd: string): ChildProcess {
+export function spawnLong(exe: AllowedExe, args: string[], cwd: string, opts: { stdin?: boolean } = {}): ChildProcess {
   const bin = which(exe);
   if (!bin) throw new Error(`${exe} is not installed`);
-  return spawn(bin, args, { cwd, env: agentEnv(), stdio: ["ignore", "pipe", "pipe"], shell: false, detached: true });
+  return spawn(bin, args, { cwd, env: agentEnv(), stdio: [opts.stdin ? "pipe" : "ignore", "pipe", "pipe"], shell: false, detached: true });
 }
 
 export function killTree(child: ChildProcess, signal: NodeJS.Signals = "SIGTERM") {

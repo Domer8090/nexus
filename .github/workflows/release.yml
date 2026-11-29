@@ -1,0 +1,36 @@
+# Builds Nexus.dmg with its own Node.js inside and attaches it to a GitHub release, so people
+# download one file and open it: no Node, Python or npm install on their Mac.
+# Runs when a tag like v0.2.0 is pushed, or by hand from the Actions tab.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build Nexus.dmg with Node inside
+        run: NEXUS_NODE="$(node -p 'process.execPath')" npm run dmg
+      - name: Build the iPhone app (simulator, to check it compiles)
+        run: xcodebuild -project ios/Nexus.xcodeproj -scheme Nexus -sdk iphonesimulator -configuration Release CODE_SIGNING_ALLOWED=NO build | tail -3
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then TAG="latest-build"; fi
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Nexus $TAG" --notes "Download Nexus.dmg, open it, and drag Nexus to Applications. Node.js is included." ${{ github.ref_type != 'tag' && '--prerelease' || '' }}
+          gh release upload "$TAG" dist/Nexus.dmg --clobber

@@ -18,6 +18,8 @@ final class Engine {
 
   func findNode() -> String? {
     let fm = FileManager.default
+    // The release build carries its own Node, so nothing needs installing.
+    if let bundled = Bundle.main.resourceURL?.appendingPathComponent("node/bin/node").path, fm.isExecutableFile(atPath: bundled), nodeOK(bundled) { return bundled }
     let home = fm.homeDirectoryForCurrentUser.path
     var paths = ["/opt/homebrew/bin/node", "/usr/local/bin/node", "\(home)/.volta/bin/node", "\(home)/.local/bin/node"]
     let nvm = "\(home)/.nvm/versions/node"
@@ -130,8 +132,8 @@ enum API {
     try JSONDecoder().decode(T.self, from: try await request(path, method: method, body: body))
   }
 
-  @MainActor @discardableResult static func send(_ path: String, _ body: [String: Any], method: String = "POST") async throws -> [String: Any] {
-    let d = try await request(path, method: method, body: body)
+  @MainActor @discardableResult static func send(_ path: String, _ body: [String: Any], method: String = "POST", timeout: TimeInterval = 120) async throws -> [String: Any] {
+    let d = try await request(path, method: method, body: body, timeout: timeout)
     return (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:]
   }
 }

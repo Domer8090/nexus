@@ -35,7 +35,11 @@ const free = (port) =>
     http
       .get({ host: "127.0.0.1", port, path: "/api/settings" }, (r) => {
         r.resume();
-        if (r.statusCode === 200) console.log(`NEXUS_READY ${port} ${process.env.NEXUS_NATIVE_TOKEN}`);
+        if (r.statusCode === 200) {
+          console.log(`NEXUS_READY ${port} ${process.env.NEXUS_NATIVE_TOKEN}`);
+          // Starts the iPhone gateway now if a phone is paired, so the phone works before any window opens.
+          http.get({ host: "127.0.0.1", port, path: "/api/phone" }, (x) => x.resume()).on("error", () => {});
+        }
         else retry(tries);
       })
       .on("error", () => retry(tries));

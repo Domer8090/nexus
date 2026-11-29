@@ -1,6 +1,9 @@
 #!/bin/bash
 # Builds dist/Nexus.dmg: the native SwiftUI app (desktop/native) on top of the local Nexus engine. Needs Xcode's command line tools.
-# The app is signed ad hoc (no Apple notarization) and uses the Node.js installed on the Mac.
+# The app is signed ad hoc (no Apple notarization).
+# Node.js: set NEXUS_NODE to a portable node binary (the official nodejs.org build, which the
+# release workflow uses) and it is put inside the app, so people need nothing installed. Without
+# it the app uses the Node.js installed on the Mac (22.13 or newer).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=$(node -p "require('./package.json').version")
@@ -18,6 +21,17 @@ rsync -a public/ "$RES/server/public/"
 # Nexus runs the Skills CLI as a program, so its files are not found by tracing imports.
 node desktop/copy-package.mjs skills "$RES/server"
 cp desktop/boot.cjs "$RES/boot.cjs"
+if [ -n "${NEXUS_NODE:-}" ]; then
+  # Only a self-contained binary can travel: Homebrew's node needs Homebrew's libraries.
+  if otool -L "$NEXUS_NODE" | tail -n +2 | grep -v -E '^\s*(/usr/lib/|/System/)' | grep -q .; then
+    echo "NEXUS_NODE links to libraries outside macOS, so it can't be bundled. Use the official build from nodejs.org." >&2; exit 1
+  fi
+  mkdir -p "$RES/node/bin"
+  cp "$NEXUS_NODE" "$RES/node/bin/node"
+  # The official binary is signed; it is re-signed with the app below, never stripped.
+  "$RES/node/bin/node" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)' || { echo "NEXUS_NODE must be Node 22.13 or newer." >&2; exit 1; }
+  echo "Bundled Node $("$RES/node/bin/node" -v)."
+fi
 (cd "$RES/server" && node node_modules/skills/bin/cli.mjs --help >/dev/null) || { echo "The Skills CLI does not run from the app." >&2; exit 1; }
 if find "$RES" -name '.env*' | grep -q .; then echo "Refusing to package a .env file." >&2; exit 1; fi
 

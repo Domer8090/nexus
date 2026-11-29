@@ -235,7 +235,7 @@ struct StepPanel: View {
       ScrollViewReader { proxy in
         ScrollView {
           LazyVStack(alignment: .leading, spacing: 6) {
-            ForEach(events) { e in EventRow(e: e, cwd: s.cwd).frame(maxWidth: .infinity, alignment: .leading).id(e.id) }
+            ForEach(mergeText(events)) { e in EventRow(e: e, cwd: s.cwd).frame(maxWidth: .infinity, alignment: .leading).id(e.id) }
             if s.live {
               HStack(spacing: 8) { ProgressView().controlSize(.small); Text(s.status == "queued" ? "Waiting to start…" : "Working…").foregroundStyle(.secondary) }.padding(.top, 4)
             }

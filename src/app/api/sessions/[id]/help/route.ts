@@ -6,6 +6,7 @@ import { backboardReady } from "@/runtime/backboard";
 import { shareText, shareablePatch } from "@/runtime/explain";
 import { addReply, buildPacket, getHelp, saveHelp } from "@/runtime/help";
 import { localModels } from "@/runtime/intake";
+import { quickEngines } from "@/runtime/quick";
 import { proofFor } from "@/runtime/proof";
 import { getSession, listEvents } from "@/runtime/sessions";
 import { diff, getProject } from "@/runtime/workspace";
@@ -14,8 +15,10 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/sessions/[id]/h
   await connection();
   const { id } = await ctx.params;
   if (!getSession(id)) return bad("Session not found.", 404);
+  const list = await quickEngines();
   const local = !!(await localModels())?.some((m) => !/embed/i.test(m.name));
-  return Response.json({ help: getHelp(id), engines: { backboard: backboardReady(), local } });
+  // `first` is the model "Fastest" uses, so the screen can name it.
+  return Response.json({ help: getHelp(id), engines: { backboard: backboardReady(), local, auto: list.length > 0, first: list[0] ?? null } });
 }
 
 const schema = z.discriminatedUnion("action", [

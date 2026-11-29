@@ -1,3 +1,4 @@
+import { ensureGateway } from "@/runtime/phone";
 import { connection } from "next/server";
 import { z } from "zod";
 import { bad, body } from "@/lib/api";
@@ -34,8 +35,10 @@ const schema = z.object({
     .max(6),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   await connection();
+  // Keeps the iPhone gateway up while Nexus is open (it starts only when a phone is paired).
+  ensureGateway(Number(new URL(req.url).port) || undefined);
   const workflows = listWorkflows();
   return Response.json({ workflows: workflows.map((w) => ({ ...w, sessions: listSessions({ workflowId: w.id }) })) });
 }
