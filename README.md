@@ -1,6 +1,18 @@
 # Nexus
 
-**One workspace. Every coding agent. Every great skill.**
+**Build with your coding agents. Then let a real person help.**
+
+## Ask a friend
+
+Students now build alone with AI agents. They get code they can't explain and nobody to ask, because a helper would need the same tools and accounts. Nexus fixes that in three steps on every finished run:
+
+1. **Understand.** Nexus explains the change at your level and asks three questions you should be able to answer.
+2. **Ask.** Nexus saves one HTML file with your question, the explanation and the code changes. Send it any way you already talk. Your friend, classmate or teacher opens it on any device, even a phone, with no account, no install and no network. Secrets are removed first.
+3. **Replies.** The friend leaves notes and praise and sends back a reply. You choose which notes the agent acts on.
+
+See a real one: [docs/sample-help-file.html](docs/sample-help-file.html).
+
+## The workspace
 
 Nexus is a local-first control center for the AI coding tools already on your machine. Pick a project folder and describe a goal. Nexus asks a few clarifying questions, turns your answers into an optimized prompt, assembles a team of the agents on your machine (each on the job it does best), shows the exact commands, and runs the work while a live dashboard shows progress and a preview of the result. Each session edits its own git worktree, streams its activity, and waits for you to review the diff before anything touches your project.
 
@@ -32,7 +44,11 @@ npm start
 
 ## Mac app
 
-`npm run dmg` builds `dist/Nexus.dmg`. Open it and drag Nexus to Applications. The app starts its own server on 127.0.0.1 and stops it, and any running agents, when you quit. It shares `~/.nexus` with `npm run dev`; don't run both while agents work. It uses the Node.js on your Mac (22.13 or newer), is built for this Mac's processor, and is not notarized by Apple, so another Mac will block it on first open. Optional settings such as `BACKBOARD_API_KEY` go in `~/.nexus/.env` for the app.
+`npm run dmg` builds `dist/Nexus.dmg`. Open it and drag Nexus to Applications.
+
+The Mac app is native SwiftUI (`desktop/native`): a sidebar of runs, New Task with Build or Plan and an agent picker, live steps, Stop (⌘.), Review and Apply with a file-by-file diff, Ask a Friend with the system save panel and Share menu (AirDrop, Messages, Mail), Agents, and Settings with usage-limit resets. It follows the Mac's light or dark appearance. Advanced terminals, Hackathon and Skills open in Classic View (⌘3), the web interface inside the app.
+
+The app talks to the same local engine as `npm run dev`. At each launch the engine makes a new secret that only the app receives; requests from the app carry it, and nothing else can use it. The app starts its own server on 127.0.0.1 and stops it, and any running agents, when you quit. It shares `~/.nexus` with `npm run dev`; don't run both while agents work. It uses the Node.js on your Mac (22.13 or newer), is built for this Mac's processor, and is not notarized by Apple, so another Mac will block it on first open. Optional settings such as `BACKBOARD_API_KEY` go in `~/.nexus/.env` for the app.
 
 ## Modes
 
