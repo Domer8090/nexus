@@ -80,7 +80,7 @@ export function ProjectNotes({ projectId, projectName, open, onClose, dark }: { 
             placeholder={"- Use Tailwind, not plain CSS files\n- Don't touch the checkout flow\n- We chose SQLite on purpose; keep it"}
             className={cx("w-full resize-y rounded-[var(--radius-control)] border border-line px-3 py-2.5 font-mono text-[14px] leading-relaxed text-ink placeholder:text-ink-3 focus:border-line-strong focus:outline-none", dark ? "bg-[#0b0b0b]" : "bg-canvas")}
           />
-          <p className="mt-1 text-right font-mono text-[12px] text-ink-3">{text.length} / 8000</p>
+          <p className="mt-1 text-right font-mono text-[13px] text-ink-3">{text.length} / 8000</p>
         </>
       )}
     </Dialog>

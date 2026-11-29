@@ -13,14 +13,14 @@ export const TOURS: Record<UiMode, Step[]> = {
     { at: "workspace", title: "Choose a project", body: "Agents work in the project selected here. You can add any folder in your home folder." },
     { at: "composer", title: "Describe what you want", body: "Nexus asks a few questions, then shows the plan. Nothing runs until you approve it." },
     { at: "live", title: "See where the agent is", body: "While it works, this names the file or command it is on. Click it to open the run." },
-    { at: "nav", title: "Find everything", body: "Your runs, projects, agents and skills." },
+    { at: "nav", title: "Find everything, and get help", body: "Your runs, projects, agents and skills. Every finished run has Ask a friend: one file anyone can open on a phone to review it and reply." },
     MODE_STEP,
     HELP,
   ],
   advanced: [
     { at: "sessions", title: "Every session", body: "Pick which ones fill the panes. Filter by name, agent or project." },
     { at: "panes", title: "Live terminals", body: "Each agent's steps, raw output and exact command." },
-    { at: "ask", title: "Ask the agents", body: "Describe a change and Nexus sends it to the agent that fits." },
+    { at: "ask", title: "Start something", body: "Describe a change and Nexus sends it to the agent that fits." },
     { at: "live", title: "See where the agent is", body: "The file or command an agent is on right now." },
     MODE_STEP,
     HELP,
@@ -121,7 +121,7 @@ export function Tour({ mode, onClose }: { mode: UiMode; onClose: () => void }) {
     <div className="fixed inset-0 z-[90]">
       <div aria-hidden className="spot pointer-events-none absolute" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />
       <div ref={cardRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="tour-t" aria-describedby="tour-b" className="spot-card absolute w-[min(20rem,calc(100vw-1.5rem))] rounded-[var(--radius-dock)] border border-line-strong bg-surface p-4 text-ink shadow-2xl outline-none" style={card}>
-        <p className="font-mono text-[11.5px] text-ink-2">
+        <p className="font-mono text-[13px] text-ink-2">
           {i + 1} of {steps.length}
         </p>
         <h2 id="tour-t" className="font-display mt-1 text-[20px]">

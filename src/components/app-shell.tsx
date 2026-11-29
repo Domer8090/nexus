@@ -6,7 +6,7 @@ import { tidyPath } from "@/lib/format";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Blocks, Bot, CircleHelp, FolderGit2, LayoutDashboard, Menu, PanelLeft, PanelRight, Play, Plug, Plus, Settings, Sparkles, SquareTerminal, X } from "lucide-react";
+import { Blocks, Bot, CircleHelp, Ellipsis, FolderGit2, LayoutDashboard, Menu, PanelLeft, PanelRight, Play, Plug, Plus, Settings, Sparkles, SquareTerminal, X } from "lucide-react";
 import { NexusMark } from "./logo";
 import { ContextPanel } from "./context-panel";
 import { Button, Toast, cx } from "./ui";
@@ -14,6 +14,7 @@ import { useWorkspace } from "./workspace-context";
 import { LiveChip } from "./build-live";
 import { Onboarding } from "./onboarding";
 import { QuestionDock } from "./question-dock";
+import { HackathonRecap } from "./hackathon-recap";
 import { Tour } from "./tour";
 import { MODE_INFO, UI_MODES, allowedIn, modeHome, type UiMode } from "@/lib/modes";
 import { useApi } from "@/lib/client";
@@ -50,10 +51,13 @@ const pick = (href: string, label?: string) => {
   return label ? { ...n, label } : n;
 };
 const NAVS: Record<UiMode, typeof NAV> = {
-  beginner: NAV,
+  beginner: [pick("/"), pick("/runs"), pick("/projects")],
   advanced: [ADVANCED, pick("/agents"), pick("/skills"), pick("/projects"), pick("/integrations"), pick("/settings")],
   hackathon: [pick("/", "Hackathon"), pick("/runs"), pick("/skills"), pick("/agents"), pick("/settings")],
 };
+
+/** Beginner keeps the rest one click away. */
+const MORE = ["/playground", "/agents", "/skills", "/integrations", "/settings"].map((h) => pick(h));
 
 function ProjectSwitcher() {
   const { projects, project, setProjectId, reloadProjects } = useWorkspace();
@@ -80,7 +84,7 @@ function ProjectSwitcher() {
     );
   return (
     <div>
-      <p className="mb-1 px-1 font-mono text-[11px] text-ink-3">Workspace</p>
+      <p className="mb-1 px-1 text-[13px] text-ink-3">Workspace</p>
       <Picker
         label="Workspace"
         size="sm"
@@ -97,7 +101,10 @@ function ProjectSwitcher() {
 
 function NavList({ onNavigate, running, mode }: { onNavigate?: () => void; running: number; mode: UiMode }) {
   const pathname = usePathname();
-  const items = NAVS[mode];
+  const [open, setOpen] = useState(false);
+  const inMore = mode === "beginner" && MORE.some((m) => pathname.startsWith(m.href));
+  const expanded = open || inMore;
+  const items = [...NAVS[mode], ...(mode === "beginner" && expanded ? MORE : [])];
   return (
     <ul className="flex flex-col gap-px">
       {items.map(({ href, label, icon: Icon }) => {
@@ -108,12 +115,12 @@ function NavList({ onNavigate, running, mode }: { onNavigate?: () => void; runni
               href={href}
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
-              className={cx("relative flex h-8 items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 font-mono text-[12.5px] transition-colors", active ? "bg-[color-mix(in_oklab,var(--ink)_7%,transparent)] text-ink before:absolute before:inset-y-1.5 before:left-0 before:w-px before:bg-ink" : "text-ink-3 hover:bg-[color-mix(in_oklab,var(--ink)_4%,transparent)] hover:text-ink")}
+              className={cx("relative flex h-9 items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 text-[14px] transition-colors", active ? "bg-[color-mix(in_oklab,var(--ink)_7%,transparent)] text-ink before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:bg-accent" : "text-ink-2 hover:bg-[color-mix(in_oklab,var(--ink)_4%,transparent)] hover:text-ink")}
             >
               <Icon size={15} strokeWidth={1.6} aria-hidden />
               {label}
               {href === "/runs" && running > 0 && (
-                <span className="ml-auto inline-flex items-center gap-1.5 text-[11.5px] text-ok">
+                <span className="ml-auto inline-flex items-center gap-1.5 text-[13px] text-ok">
                   <span className="live-dot inline-block size-1.5 rounded-full bg-current" aria-hidden />
                   {running}
                   <span className="sr-only">running</span>
@@ -123,18 +130,14 @@ function NavList({ onNavigate, running, mode }: { onNavigate?: () => void; runni
           </li>
         );
       })}
+      {mode === "beginner" && !inMore && (
+        <li>
+          <button type="button" aria-expanded={expanded} onClick={() => setOpen(!open)} className="flex h-9 w-full items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 text-[14px] text-ink-2 hover:bg-surface-2 hover:text-ink">
+            <Ellipsis size={16} aria-hidden /> {open ? "Less" : "More"}
+          </button>
+        </li>
+      )}
     </ul>
-  );
-}
-
-function RuntimeStatus() {
-  const { agents, agentsLoading } = useWorkspace();
-  const ready = agents.filter((a) => a.integration === "supported" && a.install === "installed" && (a.auth === "authenticated" || a.auth === "not-required"));
-  return (
-    <Link href="/agents" className="flex items-center gap-2 rounded-[var(--radius-control)] px-2 py-1.5 font-mono text-[11.5px] text-ink-3 hover:text-ink-2">
-      <span className={cx("size-1.5 shrink-0 rounded-full", ready.length ? "bg-ok shadow-[0_0_8px_var(--ok)]" : "bg-warn")} aria-hidden />
-      {agentsLoading && !agents.length ? "Detecting agents…" : `${ready.length} agent${ready.length === 1 ? "" : "s"} ready, local runtime on 127.0.0.1`}
-    </Link>
   );
 }
 
@@ -201,7 +204,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <Link href={modeHome(mode)} onClick={onNavigate} className="mb-5 flex items-center gap-2.5 px-1.5">
         <NexusMark className="size-6" />
-        <span className="font-mono text-[15px] font-medium tracking-[0.04em]">NEXUS</span>
+        <span className="font-mono text-[15px] font-medium">NEXUS</span>
       </Link>
       {settings && mode !== "hackathon" && (
         <div className="mb-4" data-tour="workspace">
@@ -211,9 +214,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav aria-label="Main" data-tour="nav">
         {settings && <NavList onNavigate={onNavigate} running={running} mode={mode} />}
       </nav>
-      <div className="mt-auto pt-4">
-        <RuntimeStatus />
-      </div>
     </>
   );
 
@@ -222,7 +222,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <a href="#main" className="sr-only z-[70] rounded bg-surface px-3 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Skip to content
       </a>
-      {!navHidden && <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-line px-3 py-4 lg:flex">{side()}</aside>}
+      {!navHidden && <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-line bg-surface px-3 py-4 lg:flex">{side()}</aside>}
 
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden">
@@ -248,7 +248,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <PanelLeft size={17} />
             </Button>
           </span>
-          <h1 className="truncate font-mono text-[13px] font-medium tracking-[0.02em]">{title}</h1>
+          <h1 className="truncate text-[14px] font-medium">{title}</h1>
           <div className="ml-auto flex items-center gap-1.5">
             {runningNow[0] && <LiveChip key={runningNow[0].id} session={runningNow[0]} />}
             <div data-tour="mode" className="w-32">
@@ -268,7 +268,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 // Already on the Playground: the page doesn't remount, so tell it directly.
                 window.dispatchEvent(new Event("nexus:new-task"));
               }}
-              className="btn-step inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] border border-accent bg-accent px-3 font-mono text-[11.5px] font-semibold tracking-[0.06em] text-accent-ink hover:bg-accent-hover"
+              className="btn-step inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] border border-line-strong px-3 text-[13px] font-medium text-ink hover:bg-surface-2"
             >
               <Plus size={15} aria-hidden /> <span className="max-sm:sr-only">New task</span>
             </Link>}
@@ -293,6 +293,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {settings && !settings.onboarded && <Onboarding onDone={() => setTour(false)} />}
       {settings?.onboarded && (tour || firstTour) && <Tour key={mode} mode={mode} onClose={closeTour} />}
       {settings && pathname.startsWith("/advanced") && runningNow[0]?.workflowId && <QuestionDock key={runningNow[0].workflowId} id={runningNow[0].workflowId} kind="run" live floating />}
+      {settings?.onboarded && <HackathonRecap />}
       <Toast message={toast} />
     </div>
   );

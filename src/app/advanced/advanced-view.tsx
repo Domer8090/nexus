@@ -1,7 +1,11 @@
 "use client";
 
+import { closePane, openPane, replacePane, resizePanes, type Panes } from "@/lib/panes";
 import { Composer } from "@/components/composer";
+import { LimitResets } from "@/components/limit-resets";
 import { usePicker } from "@/components/use-picker";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Wait } from "@/components/wait";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppWindow, Bell, Copy, FileCode2, NotebookPen, Columns2, ExternalLink, Grid2x2, ImagePlus, Map as MapIcon, MessageSquarePlus, Monitor, RotateCcw, Send, Smartphone, Square, SquareTerminal, Tablet, X } from "lucide-react";
@@ -86,21 +90,40 @@ function dotClass(s: Session) {
   if (s.status === "queued") return "bg-ink-3";
   if (s.status === "failed") return "bg-bad";
   if (s.status === "cancelled") return "bg-ink-3";
-  return "bg-[#9ec9f7]";
+  return "bg-ink-2";
 }
 
 const KIND: Record<string, { mark: string; cls: string }> = {
-  tool: { mark: "$", cls: "text-[#9ec9f7]" },
-  "tool-result": { mark: "<", cls: "text-[#f5a08b]" },
+  tool: { mark: "$", cls: "text-ink-2" },
+  "tool-result": { mark: "<", cls: "text-ink-3" },
   file: { mark: "+", cls: "text-ok" },
   text: { mark: " ", cls: "text-ink" },
   thinking: { mark: "~", cls: "text-ink-3 italic" },
-  status: { mark: ">", cls: "text-[#caa8f7]" },
+  status: { mark: ">", cls: "text-ink-3" },
   system: { mark: "#", cls: "text-ink-2" },
   usage: { mark: "=", cls: "text-ink-3" },
   stderr: { mark: "!", cls: "text-warn" },
   error: { mark: "x", cls: "text-bad" },
 };
+
+/** An agent's reply arrives in pieces; show it as one. */
+function joined(events: AgentEvent[]): AgentEvent[] {
+  const out: AgentEvent[] = [];
+  for (const e of events) {
+    const last = out.at(-1);
+    if (e.kind === "text" && last?.kind === "text") out[out.length - 1] = { ...last, text: last.text + e.text };
+    else out.push(e);
+  }
+  return out;
+}
+
+const Reply = memo(function Reply({ text }: { text: string }) {
+  return (
+    <div className="prose-nexus my-2 pl-5 font-sans !text-[14px]">
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+    </div>
+  );
+});
 
 function useLogs(sessions: AdvSession[] | undefined) {
   const logs = useRef(new Map<string, Log>());
@@ -199,6 +222,8 @@ function useLogs(sessions: AdvSession[] | undefined) {
 }
 
 type PaneProps = {
+  /** The third of three takes the whole second row. */
+  wide?: boolean;
   s: AdvSession | null;
   log: Log | undefined;
   version: number;
@@ -213,12 +238,20 @@ type PaneProps = {
   roomy: boolean;
   /** This session's agent, when it reported being near or at its usage limit. */
   limit: Limit | null;
+  /** Other sessions changing the same files in their own branches. */
+  clash: Clash | null;
 };
+
+type Clash = { files: string[]; others: { id: string; title: string; agent: string }[] };
+
+/** Compact token count: 950, 12.3k, 1.2M. */
+const kTokens = (n: number) => (n < 1000 ? String(n) : n < 1e6 ? `${(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${(n / 1e6).toFixed(1)}M`);
 
 /** Re-render a pane only when its own session or output changed, not on every poll or keystroke elsewhere. */
 const Pane = memo(PaneInner, (a, b) => {
   for (const k of ["log", "version", "load", "focused", "onFocus", "onClose", "agentName", "index", "onOpen", "roomy"] as const) if (a[k] !== b[k]) return false;
   if (a.limit?.text !== b.limit?.text) return false;
+  if (JSON.stringify(a.clash) !== JSON.stringify(b.clash)) return false;
   return a.s === b.s || (!!a.s && !!b.s && JSON.stringify(a.s) === JSON.stringify(b.s));
 });
 
@@ -230,12 +263,14 @@ function PaneInner({
   load,
   focused,
   onFocus: focusAt,
+  wide,
   onClose: closeAt,
   agentName,
   index,
   onOpen: openAt,
   roomy,
   limit,
+  clash,
 }: PaneProps) {
   const { agents, project } = useWorkspace();
   const [reviewing, setReviewing] = useState(false);
@@ -281,7 +316,7 @@ function PaneInner({
 
   if (!s)
     return (
-      <section onMouseDown={onFocus} data-pane-focused={focused || undefined} aria-label={`Pane ${index + 1}, empty`} className={cx("flex min-h-0 flex-col items-center justify-center rounded-md border bg-[#0b0b0b] text-[15px] text-ink-3", focused ? "border-[#4c8dff]" : "border-line")}>
+      <section onMouseDown={onFocus} data-pane-focused={focused || undefined} aria-label={`Pane ${index + 1}, empty`} className={cx("flex min-h-0 flex-col items-center justify-center rounded-md border bg-[#0b0b0b] text-[15px] text-ink-3", focused ? "border-accent" : "border-line")}>
         Pick a session on the left to show it here.
       </section>
     );
@@ -302,18 +337,25 @@ function PaneInner({
       onMouseDown={onFocus}
       data-pane-focused={focused || undefined}
       aria-label={`Pane ${index + 1}: ${s.title}`}
-      className={cx("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border bg-[#0b0b0b]", focused ? "border-[#4c8dff] shadow-[0_0_0_1px_#4c8dff]" : s.status === "failed" ? "border-bad" : "border-line")}
+      className={cx("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border bg-[#0b0b0b]", wide && "md:col-span-2", focused ? "border-accent shadow-[0_0_0_1px_var(--accent)]" : s.status === "failed" ? "border-bad" : "border-line")}
     >
       <header className="flex items-center gap-2 border-b border-line px-3 py-2">
         <span className={cx("size-2 shrink-0 rounded-full", dotClass(s))} aria-hidden />
-        <h2 className="min-w-0 truncate text-[15px] font-medium text-ink" title={s.brief.slice(0, 400)}>
+        <h2 className="max-w-[45%] shrink-0 truncate text-[15px] font-medium text-ink" title={s.brief.slice(0, 400)}>
           {s.title}
         </h2>
-        <span className="shrink-0 font-mono text-[13px] text-ink-3">
+        <span className="min-w-0 truncate font-mono text-[13px] text-ink-3">
+          {s.role === "plan" ? "Plan · " : s.permissions.editFiles ? "Build · " : ""}
           {agentName(s.agentId)}
           {s.model ? ` ${s.model}` : ""}
+          {s.usage && (s.usage.inputTokens || s.usage.outputTokens) ? (
+            <span title={`Input ${s.usage.inputTokens ?? 0}, cached ${s.usage.cacheReadTokens ?? 0}, output ${s.usage.outputTokens ?? 0} tokens`}>
+              {` · ${kTokens((s.usage.inputTokens ?? 0) + (s.usage.cacheReadTokens ?? 0) + (s.usage.outputTokens ?? 0))} tokens`}
+              {s.usage.contextWindow ? ` · ${Math.min(100, Math.round((((s.usage.inputTokens ?? 0) + (s.usage.cacheReadTokens ?? 0)) / s.usage.contextWindow) * 100))}% context` : ""}
+            </span>
+          ) : null}
         </span>
-        <span className="ml-auto shrink-0 font-mono text-[13px] text-ink-2">
+        <span className="ml-auto min-w-0 truncate font-mono text-[13px] text-ink-2">
           {s.status}
           {s.startedAt ? " " : ""}
           {s.startedAt && <Elapsed s={s} />}
@@ -345,6 +387,31 @@ function PaneInner({
           </IconBtn>
         </div>
       </header>
+      {clash && (
+        <div role="status" className="flex flex-wrap items-center gap-2 border-b border-warn/40 bg-warn-soft px-3 py-1.5 text-[13px] text-ink">
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">{clash.others.map((o) => `${o.title} (${o.agent})`).join(", ")}</span> also changed{" "}
+            <span className="font-mono">{clash.files.slice(0, 3).join(", ")}{clash.files.length > 3 ? ` and ${clash.files.length - 3} more` : ""}</span>. Applying both may conflict.
+          </span>
+          {live && (
+            <button
+              type="button"
+              onClick={() =>
+                act(
+                  () => api("/api/talk", { body: { session: s.id, text: `Heads up: another agent (${clash.others.map((o) => o.title).join(", ")}) is changing ${clash.files.join(", ")} in a separate branch. Keep your edits to those files small and focused, don't reformat or move code in them, so both changes can be applied.` } }),
+                  "Told the agent.",
+                )
+              }
+              className="rounded border border-line-strong px-2 py-0.5 hover:bg-[#1f1f1f]"
+            >
+              Tell this agent
+            </button>
+          )}
+          <button type="button" onClick={() => onOpen(clash.others[0].id)} className="rounded border border-line-strong px-2 py-0.5 hover:bg-[#1f1f1f]">
+            Switch to it
+          </button>
+        </div>
+      )}
 
       <div className="flex items-center gap-1 border-b border-line px-2 py-1 font-mono text-[13px]">
         {(["events", "raw"] as const).map((v) => (
@@ -374,8 +441,9 @@ function PaneInner({
           </button>
         )}
         {view === "events"
-          ? (log?.events ?? []).slice(-(WINDOW + more)).map((e) => {
+          ? joined((log?.events ?? []).slice(-(WINDOW + more))).map((e) => {
               const k = KIND[e.kind] ?? KIND.system;
+              if (e.kind === "text") return <Reply key={e.id} text={e.text} />;
               return (
                 <div key={e.id} className={cx("flex gap-2 whitespace-pre-wrap break-words", k.cls)}>
                   <span className="w-3 shrink-0 select-none text-ink-3">{k.mark}</span>
@@ -581,6 +649,11 @@ function AskAgents({ projectId, onStarted, target }: { projectId: string | null;
   const [err, setErr] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const { agents } = useWorkspace();
+  // Like OpenCode's agent bar: Build edits, Plan only reads; the agent is Auto unless you pick one.
+  const [mode, setMode] = useState<"build" | "plan">("build");
+  const [agentId, setAgentId] = useState("");
+  const ready = agents.filter((a) => a.nexusCapabilities.includes("edits-project") && (a.kind !== "local-runtime" || a.models.length > 0) && a.install === "installed" && (a.auth === "authenticated" || a.auth === "not-required"));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -591,6 +664,16 @@ function AskAgents({ projectId, onStarted, target }: { projectId: string | null;
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // Sent here from Agents.
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem("nexus.ask")) {
+        window.sessionStorage.removeItem("nexus.ask");
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setOpen(true);
+      }
+    } catch {}
   }, []);
   useEffect(() => {
     if (open) area.current?.focus();
@@ -617,7 +700,7 @@ function AskAgents({ projectId, onStarted, target }: { projectId: string | null;
     const flight = from ? startPaper(from, text) : null;
     setFlying(true);
     try {
-      const r = await api<{ session: Session; pick: Picked }>("/api/advanced/ask", { body: { projectId, request: text, images } });
+      const r = await api<{ session: Session; pick: Picked }>("/api/advanced/ask", { body: { projectId, request: text, images, mode, ...(agentId ? { agentId } : {}) } });
       onStarted(r.session.id, r.pick);
       setText("");
       setImages([]);
@@ -640,10 +723,10 @@ function AskAgents({ projectId, onStarted, target }: { projectId: string | null;
         type="button"
         onClick={() => setOpen(true)}
         data-tour="ask"
-        title="Ask the agents to add something (Cmd+K)"
-        className="btn-step m-2 inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-white px-4 text-[15px] font-semibold text-black hover:bg-[#e8e8e8]"
+        title="New session: say what to build (Cmd+K)"
+        className="btn-step m-2 inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-[15px] font-semibold text-accent-ink hover:bg-accent-hover"
       >
-        <MessageSquarePlus size={18} aria-hidden /> Ask the agents
+        <MessageSquarePlus size={18} aria-hidden /> New session
       </button>
       {open && (
         <div className={cx("fixed inset-0 z-[60] grid place-items-center p-4 transition-opacity duration-200", flying && "pointer-events-none opacity-0")}>
@@ -674,6 +757,10 @@ function AskAgents({ projectId, onStarted, target }: { projectId: string | null;
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit();
+                else if (e.key === "Tab" && e.shiftKey) {
+                  e.preventDefault();
+                  setMode(mode === "build" ? "plan" : "build");
+                }
               }}
               rows={6}
               placeholder="A dark mode toggle in the header, like this screenshot. Paste or drop images here."
@@ -693,13 +780,33 @@ function AskAgents({ projectId, onStarted, target }: { projectId: string | null;
               </ul>
             )}
             {err && <p className="text-[15px] text-bad">{err}</p>}
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[14px]">
+              <div role="radiogroup" aria-label="Mode" className="inline-flex rounded-lg border border-line-strong p-0.5">
+                {(["build", "plan"] as const).map((m) => (
+                  <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} title={m === "build" ? "Edits files in its own branch" : "Reads the code and writes a plan. Changes nothing."} className={cx("h-8 rounded-md px-3", mode === m ? (m === "build" ? "bg-accent text-accent-ink" : "bg-[#2a2a2a] text-ink") : "text-ink-3 hover:text-ink")}>
+                    {m === "build" ? "Build" : "Plan"}
+                  </button>
+                ))}
+              </div>
+              <span className="text-ink-3" aria-hidden>·</span>
+              <label className="sr-only" htmlFor="ask-agent">Agent</label>
+              <select id="ask-agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} className="h-9 rounded-lg border border-line-strong bg-canvas px-2 text-ink">
+                <option value="">Auto: best ready agent</option>
+                {ready.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.displayName}
+                  </option>
+                ))}
+              </select>
+              <span className="ml-auto text-[13px] text-ink-3">shift+tab mode · ⌘↵ send</span>
+            </div>
             <div className="flex items-center gap-2">
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={(e) => void add(Array.from(e.target.files ?? []))} />
               <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-strong px-4 text-[15px] text-ink hover:bg-[#1f1f1f]">
                 <ImagePlus size={16} aria-hidden /> Add images
               </button>
-              <button type="button" disabled={busy} onClick={() => void submit()} className="ml-auto inline-flex h-11 items-center gap-2 rounded-lg bg-white px-5 text-[15px] font-semibold text-black hover:bg-[#e8e8e8] disabled:opacity-60">
-                <Send size={15} aria-hidden /> {busy ? "Picking an agent…" : "Send to the agents"}
+              <button type="button" disabled={busy} onClick={() => void submit()} className="ml-auto inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-5 text-[15px] font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-60">
+                <Send size={15} aria-hidden /> {busy ? (agentId ? "Starting…" : "Picking an agent…") : mode === "plan" ? "Ask for a plan" : "Send to the agents"}
               </button>
             </div>
           </div>
@@ -709,15 +816,88 @@ function AskAgents({ projectId, onStarted, target }: { projectId: string | null;
   );
 }
 
+/** Every session in one searchable list with a preview of where it stands. Enter opens it. */
+function SessionSwitcher({ sessions, agentName, onPick, onClose }: { sessions: AdvSession[]; agentName: (id: string) => string; onPick: (id: string) => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [i, setI] = useState(0);
+  const list = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return sessions.filter((s) => words.every((w) => `${s.title} ${s.agentId} ${s.status} ${s.brief.slice(0, 400)}`.toLowerCase().includes(w))).slice(0, 50);
+  }, [sessions, q]);
+  const cur = list[Math.min(i, list.length - 1)];
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-start justify-center p-4 pt-[12vh]">
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-[rgb(0_0_0/0.6)]" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-label="Go to session" className="relative grid h-[min(70vh,560px)] w-[min(96vw,980px)] grid-cols-1 overflow-hidden rounded-xl border border-line-strong bg-[#0b0b0b] md:grid-cols-[1fr_1.1fr]">
+        <div className="flex min-h-0 flex-col border-r border-line">
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setI(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setI(Math.min(i + 1, list.length - 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setI(Math.max(i - 1, 0));
+              } else if (e.key === "Enter" && cur) onPick(cur.id);
+              else if (e.key === "Escape") onClose();
+            }}
+            placeholder="Go to session…"
+            aria-label="Search sessions"
+            className="h-12 border-b border-line bg-transparent px-4 text-[16px] text-ink placeholder:text-ink-3 focus:outline-none"
+          />
+          <ul role="listbox" aria-label="Sessions" className="min-h-0 flex-1 overflow-y-auto p-1">
+            {list.map((s, n) => (
+              <li key={s.id} role="option" aria-selected={s.id === cur?.id}>
+                <button type="button" onMouseEnter={() => setI(n)} onClick={() => onPick(s.id)} className={cx("flex w-full items-center gap-2 rounded-md px-3 py-2 text-left", s.id === cur?.id ? "bg-accent-soft" : "hover:bg-[#141414]")}>
+                  <span className={cx("size-2 shrink-0 rounded-full", dotClass(s))} aria-hidden />
+                  <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{s.title}</span>
+                  <span className="shrink-0 font-mono text-[13px] text-ink-3">{agentName(s.agentId)}</span>
+                </button>
+              </li>
+            ))}
+            {!list.length && <li className="px-3 py-6 text-[14px] text-ink-3">No session matches.</li>}
+          </ul>
+        </div>
+        {cur && (
+          <div className="hidden min-h-0 flex-col gap-3 overflow-y-auto p-5 md:flex">
+            <p className="font-mono text-[13px] text-ink-3">
+              {agentName(cur.agentId)}
+              {cur.model ? ` ${cur.model}` : ""} · {cur.status} · {new Date(cur.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+            </p>
+            <h3 className="text-[18px] font-semibold text-ink">{cur.title}</h3>
+            {cur.summary ? (
+              <Reply text={cur.summary.slice(0, 2400)} />
+            ) : (
+              <p className="text-[14px] whitespace-pre-wrap text-ink-2">{cur.error ?? cur.brief.slice(0, 1200)}</p>
+            )}
+            <p className="mt-auto font-mono text-[13px] text-ink-3">↑↓ move · ↵ open · esc close</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function AdvancedView() {
   const { agents, project } = useWorkspace();
   const [picked, setPicked] = useState<string | null>(null);
-  const { data, error } = useApi<{ sessions: AdvSession[] }>("/api/advanced", { interval: 4000 });
+  const { data, error } = useApi<{ sessions: AdvSession[]; clashes: { file: string; sessions: string[] }[] }>("/api/advanced", { interval: 4000 });
   const sessions = useMemo(() => data?.sessions ?? [], [data]);
+  const [switcher, setSwitcher] = useState(false);
+  const [resetsOpen, setResetsOpen] = useState(false);
+  const [escAt, setEscAt] = useState(0);
   const logs = useLogs(data?.sessions);
-  const [count, setCount] = useState<(typeof LAYOUTS)[number]>(2);
-  const [panes, setPanes] = useState<(string | null)[]>([null, null, null, null]);
-  const [focus, setFocus] = useState(0);
+  const [max, setMax] = useState<(typeof LAYOUTS)[number]>(2);
+  const [panes, setPanes] = useState<Panes>({ ids: [], focus: 0 });
+  const { focus } = panes;
+  const count = panes.ids.length;
+  const setFocus = useCallback((i: number) => setPanes((p) => (p.focus === i ? p : { ...p, focus: i })), []);
   const [seen, setSeen] = useState<Record<string, string> | null>(null);
   const [filter, setFilter] = useState("");
   const [mode, setMode] = useState<"terminals" | "map">("terminals");
@@ -729,19 +909,20 @@ export function AdvancedView() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCount(store.get(LAYOUT_KEY, 2));
+    setMax(store.get(LAYOUT_KEY, 2));
     setSeen(store.get<Record<string, string> | null>(SEEN_KEY, null));
   }, []);
 
-  // First load: fill the panes with what is running, then the most recent sessions.
+  // First load: what is running, or else the most recent session by itself.
   useEffect(() => {
     if (filled.current || !sessions.length) return;
     filled.current = true;
-    const order = [...sessions.filter((s) => LIVE.includes(s.status)), ...sessions.filter((s) => !LIVE.includes(s.status))];
-    setPanes([0, 1, 2, 3].map((i) => order[i]?.id ?? null));
+    const live = sessions.filter((s) => s.status === "running" || s.status === "starting");
+    const first = (live.length ? live : sessions.slice(0, 1)).map((s) => s.id);
+    setPanes({ ids: first.slice(0, store.get(LAYOUT_KEY, 2)), focus: 0 });
   }, [sessions]);
 
-  const shown = useMemo(() => new Set(panes.slice(0, count).filter(Boolean) as string[]), [panes, count]);
+  const shown = useMemo(() => new Set(panes.ids), [panes.ids]);
 
   // Anything on screen counts as seen. On the first visit, everything that already ended counts as seen.
   useEffect(() => {
@@ -776,26 +957,63 @@ export function AdvancedView() {
     });
   }, [sessions, filter]);
 
-  const put = useCallback(
-    (id: string) => {
-      setPanes((p) => {
-        const n = [...p];
-        const at = n.indexOf(id);
-        if (at >= 0 && at < count) {
-          setFocus(at);
-          return n;
+  const put = useCallback((id: string) => setPanes((p) => openPane(p, id, max)), [max]);
+
+  // Swarm notices: for each session, the files another session in the same project also changed.
+  const clashFor = useMemo(() => {
+    const out = new Map<string, Clash>();
+    const named = new Map(sessions.map((x) => [x.id, x]));
+    for (const c of data?.clashes ?? []) {
+      for (const id of c.sessions) {
+        const cur = out.get(id) ?? { files: [], others: [] };
+        cur.files.push(c.file);
+        for (const o of c.sessions) {
+          const other = named.get(o);
+          if (o !== id && other && !cur.others.some((x) => x.id === o)) cur.others.push({ id: o, title: other.title, agent: agents.find((a) => a.id === other.agentId)?.displayName ?? other.agentId });
         }
-        n[focus] = id;
-        return n;
-      });
-    },
-    [focus, count],
-  );
+        out.set(id, cur);
+      }
+    }
+    return out;
+  }, [data?.clashes, sessions, agents]);
+
+  // Esc twice stops the focused session, like OpenCode's "esc interrupt". Once only arms it.
+  const focusedSession = panes.ids[focus] ? sessions.find((x) => x.id === panes.ids[focus]) : undefined;
+  const focusedLive = !!focusedSession && (focusedSession.status === "running" || focusedSession.status === "starting");
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !focusedLive || !focusedSession || document.querySelector('[role="dialog"]')) return;
+      const now = Date.now();
+      if (now - escAt < 2000) {
+        setEscAt(0);
+        void api(`/api/sessions/${focusedSession.id}/action`, { body: { action: "cancel" } }).catch(() => {});
+      } else setEscAt(now);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focusedLive, focusedSession, escAt]);
+  useEffect(() => {
+    if (!escAt) return;
+    const t = window.setTimeout(() => setEscAt(0), 2000);
+    return () => window.clearTimeout(t);
+  }, [escAt]);
+
+  // Cmd/Ctrl + P: jump to any session, with a preview, like jcode's resume menu.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        setSwitcher(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const setLayout = (c: (typeof LAYOUTS)[number]) => {
-    setCount(c);
+    setMax(c);
     store.set(LAYOUT_KEY, c);
-    if (focus >= c) setFocus(0);
+    setPanes((p) => resizePanes(p, c, visible.map((s) => s.id)));
   };
 
   // Keyboard: Ctrl or Cmd + 1-9 opens that tab in the focused pane; Ctrl/Cmd + ] and [ move focus.
@@ -806,33 +1024,38 @@ export function AdvancedView() {
       if (d >= 1 && d <= 9 && visible[d - 1]) {
         e.preventDefault();
         put(visible[d - 1].id);
-      } else if (e.key === "]" || e.key === "[") {
+      } else if ((e.key === "]" || e.key === "[") && count) {
         e.preventDefault();
-        setFocus((f) => (f + (e.key === "]" ? 1 : count - 1)) % count);
+        setFocus((focus + (e.key === "]" ? 1 : count - 1)) % count);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [visible, put, count]);
+  }, [visible, put, count, focus, setFocus]);
 
   const agentName = useCallback((id: string) => agents.find((a) => a.id === id)?.displayName ?? id, [agents]);
-  const focusAt = useCallback((i: number) => setFocus(i), []);
-  const closeAt = useCallback((i: number) => setPanes((p) => p.map((x, j) => (j === i ? null : x))), []);
-  const openAt = useCallback((i: number, nid: string) => {
-    setPanes((p) => p.map((x, j) => (j === i ? nid : x)));
-    setFocus(i);
-  }, []);
+  const focusAt = setFocus;
+  const closeAt = useCallback((i: number) => setPanes((p) => closePane(p, i)), []);
+  const openAt = useCallback((i: number, nid: string) => setPanes((p) => replacePane(p, i, nid)), []);
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const running = sessions.filter((s) => s.status === "running" || s.status === "starting").length;
 
   return (
     <div className="force-dark -mx-3 -mt-5 -mb-24 flex h-[calc(100dvh-52px)] min-h-[520px] bg-canvas text-ink sm:-mx-4 lg:-mx-6">
-      <aside data-tour="sessions" aria-label="Sessions" className="flex w-72 shrink-0 flex-col border-r border-line">
+      <aside data-tour="sessions" aria-label="Sessions" className="flex w-72 shrink-0 flex-col border-r border-line bg-surface">
+        <AskAgents
+          projectId={project?.id ?? null}
+          target={() => document.querySelector<HTMLElement>("[data-pane-focused]")?.getBoundingClientRect() ?? null}
+          onStarted={(id, p) => {
+            put(id);
+            setPicked(`${p.by === "ollama" ? "Ollama picked" : "Picked"} ${p.agentName}${p.model ? ` (${p.model})` : ""}: ${p.why}`);
+          }}
+        />
         <div className="p-2">
           <input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter sessions"
+            placeholder="Filter sessions · ⌘P jump"
             aria-label="Filter sessions"
             className="h-10 w-full rounded-md border border-line bg-[#0b0b0b] px-3 text-[14px] text-ink placeholder:text-ink-3 focus:border-line-strong focus:outline-none"
           />
@@ -847,17 +1070,17 @@ export function AdvancedView() {
                   type="button"
                   onClick={() => put(s.id)}
                   aria-current={on ? "true" : undefined}
-                  className={cx("relative mb-1 block w-full rounded-md border px-3 py-2 text-left", on ? "border-[#4c8dff] bg-[#0f1a2e]" : ring ? (s.status === "failed" ? "border-bad" : "border-[#9ec9f7]") : "border-transparent hover:bg-[#141414]")}
+                  className={cx("relative mb-1 block w-full rounded-md border px-3 py-2 text-left", on ? "border-accent bg-accent-soft" : ring ? (s.status === "failed" ? "border-bad" : "border-line-strong") : "border-transparent hover:bg-[#141414]")}
                 >
                   <span className="flex items-center gap-2">
                     <span className={cx("size-2 shrink-0 rounded-full", dotClass(s), ring && "ring-2 ring-current ring-offset-2 ring-offset-canvas")} aria-hidden />
                     <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{s.title}</span>
-                    {i < 9 && <kbd className="shrink-0 font-mono text-[12px] text-ink-3">⌘{i + 1}</kbd>}
+                    {i < 9 && <kbd className="shrink-0 font-mono text-[13px] text-ink-3">⌘{i + 1}</kbd>}
                   </span>
-                  <span className="mt-0.5 block truncate font-mono text-[12.5px] text-ink-3">
+                  <span className="mt-0.5 block truncate font-mono text-[13px] text-ink-3">
                     {agentName(s.agentId)} {s.status} <Elapsed s={s} />
                   </span>
-                  <span className="block truncate font-mono text-[12.5px] text-ink-3">{s.worktreeBranch ?? s.cwd.split("/").pop()}</span>
+                  <span className="block truncate font-mono text-[13px] text-ink-3">{s.worktreeBranch ?? s.cwd.split("/").pop()}</span>
                   {ring && <span className="sr-only">Needs you: {s.status}</span>}
                 </button>
               </li>
@@ -865,14 +1088,6 @@ export function AdvancedView() {
           })}
           {!visible.length && <li className="px-2 py-6 text-[14px] text-ink-3">{error ?? (sessions.length ? "No session matches." : "No sessions yet. Start one from the Playground.")}</li>}
         </ul>
-        <AskAgents
-          projectId={project?.id ?? null}
-          target={() => document.querySelector<HTMLElement>("[data-pane-focused]")?.getBoundingClientRect() ?? null}
-          onStarted={(id, p) => {
-            put(id);
-            setPicked(`${p.by === "ollama" ? "Ollama picked" : "Picked"} ${p.agentName}${p.model ? ` (${p.model})` : ""}: ${p.why}`);
-          }}
-        />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -891,6 +1106,18 @@ export function AdvancedView() {
             <span className="min-w-0 flex-1 truncate text-[14px] text-ink" title={picked}>
               {picked}
             </span>
+          )}
+          {warnings.some((w) => w.agentId === "codex" || w.agentId === "claude-code") && (
+            <div className="relative shrink-0">
+              <button type="button" onClick={() => setResetsOpen(!resetsOpen)} aria-expanded={resetsOpen} className="inline-flex h-8 items-center gap-1.5 rounded border border-line-strong px-2.5 text-[14px] text-ink hover:bg-[#1f1f1f]">
+                <RotateCcw size={14} aria-hidden /> Free resets
+              </button>
+              {resetsOpen && (
+                <div className="absolute top-10 left-0 z-30 w-[26rem] rounded-lg border border-line-strong bg-[#0b0b0b] p-4 shadow-[0_20px_60px_rgb(0_0_0/0.6)]">
+                  <LimitResets />
+                </div>
+              )}
+            </div>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-1" role="group" aria-label="Panes">
             <button type="button" onClick={() => setNotesOpen(true)} title="Rules and decisions every new step in this project gets" className="mr-1 inline-flex h-8 items-center gap-1.5 rounded px-2.5 text-[14px] text-ink-3 hover:text-ink">
@@ -924,12 +1151,14 @@ export function AdvancedView() {
             <ConceptMap projectId={project?.id ?? null} agentName={agentName} />
           </div>
         )}
-        <div data-tour="panes" className={cx("grid min-h-0 flex-1 gap-2 p-2", mode === "map" && "hidden", count === 1 ? "grid-cols-1" : count === 2 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1 md:grid-cols-2 md:grid-rows-2")}>
-          {panes.slice(0, count).map((id, i) => {
-            const s = id ? byId.get(id) ?? null : null;
+        <div data-tour="panes" className={cx("grid min-h-0 flex-1 gap-2 p-2", mode === "map" && "hidden", count <= 1 ? "grid-cols-1" : count === 2 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1 md:grid-cols-2 md:grid-rows-2")}>
+          {!count && <p className="grid place-items-center text-[15px] text-ink-3">Pick a session on the left to show it here.</p>}
+          {panes.ids.map((id, i) => {
+            const s = byId.get(id) ?? null;
             return (
               <Pane
-                key={i}
+                key={id}
+                wide={count === 3 && i === 2}
                 index={i}
                 s={s}
                 log={s ? logs.get(s.id) : undefined}
@@ -938,15 +1167,22 @@ export function AdvancedView() {
                 onFocus={focusAt}
                 onClose={closeAt}
                 agentName={agentName}
-                roomy={count <= 2}
+                roomy={count === 1}
                 onOpen={openAt}
                 version={s ? logs.version(s.id) : 0}
                 limit={s ? (limits.find((l) => l.agentId === s.agentId) ?? null) : null}
+                clash={s ? (clashFor.get(s.id) ?? null) : null}
               />
             );
           })}
         </div>
       </div>
+      {escAt > 0 && focusedSession && (
+        <p role="status" className="fixed bottom-6 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 truncate rounded-lg border border-warn/50 bg-[#0b0b0b] px-4 py-2.5 font-mono text-[14px] text-ink shadow-[0_10px_40px_rgb(0_0_0/0.6)]">
+          <kbd className="mr-2 rounded border border-line-strong px-1.5 text-warn">esc</kbd>again to stop {focusedSession.title}
+        </p>
+      )}
+      {switcher && <SessionSwitcher sessions={sessions} agentName={agentName} onPick={(sid) => { put(sid); setSwitcher(false); }} onClose={() => setSwitcher(false)} />}
       <ProjectNotes projectId={project?.id ?? null} projectName={project?.name ?? "this project"} open={notesOpen} onClose={() => setNotesOpen(false)} dark />
     </div>
   );

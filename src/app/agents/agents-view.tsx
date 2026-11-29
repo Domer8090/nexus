@@ -46,7 +46,7 @@ function SignIn({ a, onDone }: { a: AgentStatus; onDone: (msg: string) => void }
 }
 
 export function AgentsView() {
-  const { agents, agentsLoading, agentsError, reloadAgents } = useWorkspace();
+  const { settings, agents, agentsLoading, agentsError, reloadAgents } = useWorkspace();
   const [view, setView] = usePref<"grid" | "list">("agentsView", "grid");
   const [open, setOpen] = useState<AgentStatus | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export function AgentsView() {
         }
       />
       {agentsError && (
-        <p role="alert" className="mb-4 text-[12.5px] text-bad">
+        <p role="alert" className="mb-4 text-[13px] text-bad">
           {agentsError}
         </p>
       )}
@@ -104,7 +104,7 @@ export function AgentsView() {
                       <AgentMark agent={a} size="md" />
                       <div className="min-w-0 flex-1 basis-48">
                         <p className="font-semibold text-ink">{a.displayName}</p>
-                        <p className="truncate text-[12px] text-ink-3">
+                        <p className="truncate text-[13px] text-ink-3">
                           {a.vendor}, {KIND[a.kind]}
                           {a.install === "installed" && a.version ? `, ${a.version}` : ""}
                         </p>
@@ -114,10 +114,15 @@ export function AgentsView() {
                         <IntegrationBadge a={a} />
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {launchable(a) && (
+                        {launchable(a) && settings && settings.mode !== "hackathon" && (
                           <Link
-                            href={`/playground?agent=${a.id}`}
-                            className="btn-step inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] border border-accent bg-accent px-2.5 font-mono text-[11.5px] font-medium tracking-[0.04em] text-accent-ink hover:bg-accent-hover max-sm:min-h-11"
+                            href={settings.mode === "advanced" ? "/advanced" : "/playground"}
+                            onClick={() => {
+                              try {
+                                window.sessionStorage.setItem(settings.mode === "advanced" ? "nexus.ask" : "nexus.new", "1");
+                              } catch {}
+                            }}
+                            className="btn-step inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] border border-line-strong px-2.5 text-[13px] font-medium text-ink hover:bg-surface-2 max-sm:min-h-11"
                           >
                             <Play size={13} aria-hidden /> New session
                           </Link>
@@ -132,13 +137,13 @@ export function AgentsView() {
                 </ul>
               </section>
             ))}
-          <p className="text-[12px] text-ink-3" aria-live="polite">
+          <p className="text-[13px] text-ink-3" aria-live="polite">
             Last health check {timeAgo(lastCheck)}. Details shows each agent&apos;s note, account facts and docs.
           </p>
         </div>
       ) : (
         <div className="panel overflow-x-auto">
-          <table className="w-full min-w-[860px] text-[12.5px]">
+          <table className="w-full min-w-[860px] text-[13px]">
             <caption className="sr-only">Agent capabilities. Yes means Nexus drives it today; Agent only means the agent has it but Nexus does not use it yet.</caption>
             <thead>
               <tr className="border-b border-line text-left text-ink-3">
@@ -173,7 +178,7 @@ export function AgentsView() {
               ))}
             </tbody>
           </table>
-          <p className="border-t border-line px-3 py-2 text-[12px] text-ink-3">Yes: Nexus drives this today. Agent only: the agent documents it, Nexus does not use it yet.</p>
+          <p className="border-t border-line px-3 py-2 text-[13px] text-ink-3">Yes: Nexus drives this today. Agent only: the agent documents it, Nexus does not use it yet.</p>
         </div>
       )}
 
@@ -186,7 +191,7 @@ export function AgentsView() {
               <AgentMark agent={open} size="lg" />
               <div>
                 <h2 className="text-[17px] font-semibold">{open.displayName}</h2>
-                <p className="text-[12.5px] text-ink-3">
+                <p className="text-[13px] text-ink-3">
                   {open.vendor}, license: {open.license}
                 </p>
               </div>
@@ -205,7 +210,7 @@ export function AgentsView() {
               <h3 className="mb-1 font-semibold">Status</h3>
               <p className="text-ink-2"><Rich text={open.integrationNote} /></p>
               <p className="mt-1 text-ink-2"><Rich text={open.authDetail} /></p>
-              {open.binaryPath && <p className="mt-1 font-mono text-[12px] text-ink-3">{open.binaryPath.replace(/^\/(Users|home)\/[^/]+/, "~")}</p>}
+              {open.binaryPath && <p className="mt-1 font-mono text-[13px] text-ink-3">{open.binaryPath.replace(/^\/(Users|home)\/[^/]+/, "~")}</p>}
               {open.models.length > 0 && (
                 <p className="mt-2 text-ink-2">
                   {open.kind === "local-runtime" ? "Local models: " : "Model aliases: "}
@@ -221,7 +226,7 @@ export function AgentsView() {
               <h3 className="mb-1 font-semibold">Account and eligibility</h3>
               <p className="text-ink-2"><Rich text={open.eligibility} /></p>
               {open.accountFacts.length > 0 && (
-                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12.5px]">
+                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
                   {open.accountFacts.map((f) => (
                     <div key={f.label} className="contents">
                       <dt className="text-ink-3">{f.label}</dt>
@@ -244,7 +249,7 @@ export function AgentsView() {
               <div className="flex flex-col gap-2">
                 {open.installCommands.map((c) => (
                   <div key={c.command}>
-                    <p className="mb-1 text-[12px] text-ink-3">{c.label}</p>
+                    <p className="mb-1 text-[13px] text-ink-3">{c.label}</p>
                     <CommandLine command={c.command} />
                   </div>
                 ))}
@@ -252,7 +257,7 @@ export function AgentsView() {
             </section>
             <section>
               <h3 className="mb-1.5 font-semibold">Capabilities</h3>
-              <ul className="grid grid-cols-2 gap-1.5 text-[12.5px]">
+              <ul className="grid grid-cols-2 gap-1.5 text-[13px]">
                 {(Object.keys(CAPABILITY_LABELS) as Capability[]).map((c) => (
                   <li key={c} className={cx("flex items-center justify-between rounded border border-line px-2 py-1", !open.capabilities.includes(c) && "opacity-60")}>
                     <span>{CAPABILITY_LABELS[c]}</span>

@@ -7,6 +7,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArrowLeft, ArrowRight, CircleStop, Flag, Lightbulb, PencilLine, Play, Rocket } from "lucide-react";
 import { LivePreview, StepList, WhereNow, byTime, currentStep, isActive, useNow } from "@/components/build-live";
+import { BuildResult } from "@/components/build-result";
 import { Checkpoints } from "@/components/checkpoints";
 import { ReadyCheck } from "@/components/ready-check";
 import { TalkPanel } from "@/components/talk-panel";
@@ -17,6 +18,7 @@ import { useWorkspace } from "@/components/workspace-context";
 import { api, useApi } from "@/lib/client";
 import { HACK_DOCS, type HackDoc } from "@/lib/hackathon-docs";
 import { parseScores, timeLeft, type Hackathon } from "@/lib/modes";
+import type { ReadyItem } from "@/lib/ready";
 import type { Session, Workflow } from "@/lib/types";
 
 const DEFAULT_RUBRIC = "Learning\nDesign\nCreativity\nFunctionality\nImpact";
@@ -78,7 +80,7 @@ function Setup() {
         else void start();
       }}
     >
-      <p className="font-mono text-[12px] text-ink-2">Hackathon setup, {step + 1} of 4</p>
+      <p className="font-mono text-[13px] text-ink-2">Hackathon setup, {step + 1} of 4</p>
       <h2 className="font-display text-[38px] leading-[1.05] text-ink sm:text-[52px]">{titles[step]}</h2>
       <div data-tour="hackathon" className="flex flex-col gap-4">
         {step === 0 && (
@@ -114,7 +116,7 @@ function Setup() {
             </Button>
             {busy === "ideas" && <Wait kind="ideas" className="py-2" label="Looking for ideas on this computer. You can keep typing." />}
             {(!f.idea.trim() || ideas.includes(f.idea) ? ideas : []).map((i) => (
-              <button key={i} type="button" onClick={() => set({ idea: i })} className={cx("rounded-[var(--radius-control)] border p-3 text-left text-[14px] text-ink hover:border-line-strong", f.idea === i ? "border-ink" : "border-line")}>
+              <button key={i} type="button" onClick={() => set({ idea: i })} className={cx("rounded-[var(--radius-control)] border p-3 text-left text-[14px] text-ink hover:border-line-strong", f.idea === i ? "border-accent bg-accent-soft" : "border-line")}>
                 {i}
               </button>
             ))}
@@ -133,7 +135,7 @@ function Setup() {
                   ["no", "No, files only", "A static site. Claude Code runs no commands. Codex keeps its own sandboxed shell."],
                 ] as const
               ).map(([v, t, b]) => (
-                <label key={v} className={cx("cursor-pointer rounded-[var(--radius-panel)] border p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2", f.run === v ? "border-ink bg-surface-2" : "border-line hover:border-line-strong")}>
+                <label key={v} className={cx("cursor-pointer rounded-[var(--radius-panel)] border p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2", f.run === v ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong")}>
                   <input type="radio" name="run" className="sr-only" checked={f.run === v} onChange={() => set({ run: v })} />
                   <span className="block text-[16px] text-ink">{t}</span>
                   <span className="mt-1 block text-[13px] text-ink-2">{b}</span>
@@ -181,7 +183,7 @@ function Countdown({ endsAt, onZero }: { endsAt: string; onZero: () => void }) {
 
 type Tab = HackDoc | "score" | "ready";
 
-function Documents({ judge, live }: { judge: Session | undefined; live: boolean }) {
+function Documents({ judge, live, tab, setTab }: { judge: Session | undefined; live: boolean; tab: Tab; setTab: (t: Tab) => void }) {
   const res = useApi<{ docs: Record<HackDoc, string | null> }>("/api/hackathon/doc", { interval: live ? 5000 : 0 });
   const docs = res.data?.docs;
   const [edit, setEdit] = useState<{ doc: HackDoc; was: string; text: string } | null>(null);
@@ -197,7 +199,6 @@ function Documents({ judge, live }: { judge: Session | undefined; live: boolean 
       setSaveError((e as Error).message);
     }
   };
-  const [tab, setTab] = useState<Tab>("prd");
   const scores = parseScores(judge?.summary);
   const text = tab === "score" || tab === "ready" ? null : docs?.[tab];
   return (
@@ -220,7 +221,7 @@ function Documents({ judge, live }: { judge: Session | undefined; live: boolean 
                       <span className="tabular font-mono">{s.score}/10</span>
                     </div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
-                      <div className="h-full bg-ink" style={{ width: `${s.score * 10}%` }} />
+                      <div className="h-full bg-accent" style={{ width: `${s.score * 10}%` }} />
                     </div>
                     <p className="mt-1.5 text-[13px] text-ink-2">{s.why}</p>
                     {s.fix && <p className="text-[13px] text-ink">Next: {s.fix}</p>}
@@ -276,6 +277,8 @@ function Documents({ judge, live }: { judge: Session | undefined; live: boolean 
 function Mission({ h }: { h: Hackathon }) {
   const { agents, reloadSettings } = useWorkspace();
   const wf = useApi<{ workflow: Workflow; sessions: Session[] }>(h.workflowId ? `/api/workflows/${h.workflowId}` : null, { interval: 2500 });
+  const [tab, setTab] = useState<Tab>("prd");
+  const ready = useApi<{ items: ReadyItem[] }>("/api/hackathon/ready", { interval: 30_000 }).data?.items;
   const [end, setEnd] = useState(false);
   const [when, setWhen] = useState("");
   const [busy, setBusy] = useState(false);
@@ -346,13 +349,27 @@ function Mission({ h }: { h: Hackathon }) {
             )}
             {h.workflowId && <Checkpoints workflow={h.workflowId} live={all.some((s) => s.status === "running" || s.status === "starting")} onRestored={wf.reload} />}
             {h.workflowId && (
-              <Link href={`/runs/${h.workflowId}`} className="btn-step inline-flex h-[34px] items-center rounded-[var(--radius-control)] border border-white/20 px-3.5 font-mono text-[12px] text-white hover:bg-white/10">
+              <Link href={`/runs/${h.workflowId}`} className="btn-step inline-flex h-[34px] items-center rounded-[var(--radius-control)] border border-white/20 px-3.5 text-[13px] text-white hover:bg-white/10">
                 Full run
               </Link>
             )}
           </div>
         </div>
-        <Countdown endsAt={h.endsAt} onZero={reloadSettings} />
+        <div>
+          <Countdown endsAt={h.endsAt} onZero={reloadSettings} />
+          {ready && (
+            <button
+              type="button"
+              className="mt-2 block w-full text-right text-[14px] text-white underline underline-offset-2"
+              onClick={() => {
+                setTab("ready");
+                document.querySelector('[data-tour="docs"]')?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              {ready.filter((i) => i.ok).length} of {ready.length} ready to submit
+            </button>
+          )}
+        </div>
       </header>
       {!wf.data ? <Wait kind="open" label="Loading the build" /> : <StepList sessions={steps} />}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.5fr_1fr]">
@@ -371,7 +388,8 @@ function Mission({ h }: { h: Hackathon }) {
           )}
         </div>
       </div>
-      <Documents judge={steps.find((s) => s.role === "review")} live={live} />
+      {!live && built && all.some((s) => s.status === "completed") && !all.some((s) => ["failed", "cancelled"].includes(s.status) && !s.optional) && <BuildResult name={h.idea} sessions={all} onChanged={wf.reload} />}
+      <Documents judge={steps.find((s) => s.role === "review")} live={live} tab={tab} setTab={setTab} />
       <Dialog open={end} onClose={() => setEnd(false)} title="Deadline or end">
         <label className="flex flex-col gap-1.5">
           Ends (your local time)

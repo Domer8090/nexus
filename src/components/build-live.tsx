@@ -48,7 +48,7 @@ export function LiveChip({ session }: { session: Session }) {
   const name = agents.find((a) => a.id === session.agentId)?.displayName ?? session.agentId;
   const text = w ? `${w.verb}${w.target ? ` ${w.target}` : ""}` : "Starting";
   return (
-    <Link data-tour="live" href={settings?.mode === "advanced" ? "/advanced" : session.workflowId ? `/runs/${session.workflowId}` : "/runs"} title={`${name}: ${text}`} aria-label={`${name} is working on ${session.title}. Open the run.`} className="flex min-w-0 items-center gap-2 rounded-[var(--radius-control)] border border-line px-2.5 py-1 font-mono text-[11.5px] text-ink-2 hover:border-line-strong hover:text-ink">
+    <Link data-tour="live" href={settings?.mode === "advanced" ? "/advanced" : session.workflowId ? `/runs/${session.workflowId}` : "/runs"} title={`${name}: ${text}`} aria-label={`${name} is working on ${session.title}. Open the run.`} className="flex min-w-0 items-center gap-2 rounded-[var(--radius-control)] border border-line px-2.5 py-1 font-mono text-[13px] text-ink-2 hover:border-line-strong hover:text-ink">
       <span className="live-dot size-1.5 shrink-0 rounded-full bg-ok text-ok" aria-hidden />
       <span className="hidden shrink-0 text-ink sm:inline">{name}</span>
       <span className="hidden max-w-[26ch] truncate md:inline">{text}</span>
@@ -90,7 +90,7 @@ function WhereInner({ s0, ordered, showSteps }: { s0: Session; ordered: Session[
           : "Finished";
   return (
     <section data-tour="where" aria-label="Where the agent is" className="panel flex flex-col p-4">
-      <div className="flex items-center gap-2 font-mono text-[12px] text-ink-2">
+      <div className="flex items-center gap-2 font-mono text-[13px] text-ink-2">
         <span className={cx("size-2 shrink-0 rounded-full", live ? "live-dot bg-ok text-ok" : s.status === "failed" ? "bg-bad" : "bg-line-strong")} aria-hidden />
         <span className="min-w-0 flex-1 truncate">
           {name}, step {idx + 1} of {ordered.length}: {s.title}
@@ -105,7 +105,7 @@ function WhereInner({ s0, ordered, showSteps }: { s0: Session; ordered: Session[
       {showSteps && ordered.length > 1 && (
         <ol className="mt-4 flex gap-1" aria-label="Steps">
           {ordered.map((x) => (
-            <li key={x.id} title={`${x.title}: ${x.status}`} className={cx("h-1.5 flex-1 rounded-full", ["completed", "applied"].includes(x.status) ? "bg-ok" : x.status === "failed" ? "bg-bad" : x.id === s.id && live ? "bg-ink" : "bg-line")}>
+            <li key={x.id} title={`${x.title}: ${x.status}`} className={cx("h-1.5 flex-1 rounded-full", ["completed", "applied"].includes(x.status) ? "bg-ok" : x.status === "failed" ? "bg-bad" : x.id === s.id && live ? "bg-accent" : "bg-line")}>
               <span className="sr-only">
                 {x.title}: {x.status}
               </span>
@@ -115,7 +115,7 @@ function WhereInner({ s0, ordered, showSteps }: { s0: Session; ordered: Session[
       )}
       {list.length > 0 && (
         <div className="mt-4 border-t border-line pt-3">
-          <p className="mb-2 text-[12px] text-ink-3">{plan.length ? "Its plan" : "Latest steps"}</p>
+          <p className="mb-2 text-[13px] text-ink-3">{plan.length ? "Its plan" : "Latest steps"}</p>
           <ol className="flex flex-col gap-2.5" aria-label={plan.length ? "The agent's plan" : "Latest steps"}>
             {list.map((t, k) => (
               <li key={`${k}-${t.text}`} className={cx("flex items-start gap-2.5 text-[14px] leading-snug", t.status === "active" ? "text-ink" : "text-ink-2")} aria-current={t.status === "active" ? "step" : undefined}>
@@ -128,14 +128,17 @@ function WhereInner({ s0, ordered, showSteps }: { s0: Session; ordered: Session[
                 ) : (
                   <CircleDashed size={18} className="mt-px shrink-0 text-ink-3" aria-label="Not started" />
                 )}
-                <span className={cx("min-w-0 break-words", !plan.length && "line-clamp-2 font-mono text-[12.5px]")}>{t.text}</span>
+                <span className={cx("min-w-0 break-words", !plan.length && "line-clamp-2 font-mono text-[13px]")}>
+                  {t.text}
+                  {!live && s.status !== "queued" && t.status === "todo" && <span className="text-ink-3"> (not confirmed)</span>}
+                </span>
               </li>
             ))}
           </ol>
         </div>
       )}
       {plan.length > 0 && trail.length > 0 && (
-        <ul className="mt-4 flex flex-col gap-1.5 border-t border-line pt-3 font-mono text-[12px]" aria-label="Files, newest first">
+        <ul className="mt-4 flex flex-col gap-1.5 border-t border-line pt-3 font-mono text-[13px]" aria-label="Files, newest first">
           {trail.map((t, k) => (
             <li key={t.file} className={cx("flex items-center gap-2", k === 0 && live ? "text-ink" : "text-ink-3")}>
               {t.kind === "edit" ? <PencilLine size={13} className="shrink-0" aria-label="Edited" /> : <BookOpen size={13} className="shrink-0" aria-label="Read" />}
@@ -157,7 +160,7 @@ export function LivePreview({ session, live, className }: { session: Session | u
   return (
     <section data-tour="preview" aria-label="Your project" className={cx("panel flex min-h-[26rem] flex-col overflow-hidden", className)}>
       <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink-2">{pointing ? "Click what you want changed. Escape cancels." : live ? "Live page" : "Your project"}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink-2">{pointing ? "Click what you want changed. Escape cancels." : live ? "Live page" : "Your project"}</span>
         {v?.url && (
           <Button size="sm" variant={pointing ? "primary" : "ghost"} aria-pressed={pointing} onClick={() => setPointing(!pointing)}>
             <MousePointerClick size={14} aria-hidden /> Point at it
@@ -169,7 +172,7 @@ export function LivePreview({ session, live, className }: { session: Session | u
           </Button>
         )}
         {v?.url && (
-          <a href={v.url} target="_blank" rel="noreferrer" className="btn-step inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] border border-line px-2.5 font-mono text-[11.5px] text-ink hover:bg-surface-2">
+          <a href={v.url} target="_blank" rel="noreferrer" className="btn-step inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] border border-line px-2.5 text-[13px] text-ink hover:bg-surface-2">
             <ExternalLink size={13} aria-hidden /> Open
           </a>
         )}
@@ -189,7 +192,7 @@ export function LivePreview({ session, live, className }: { session: Session | u
           )}
         </div>
       )}
-      {note && <p className="px-3 py-2 text-[12px] text-bad">{note}</p>}
+      {note && <p className="px-3 py-2 text-[13px] text-bad">{note}</p>}
     </section>
   );
 }
@@ -203,10 +206,10 @@ export function StepList({ sessions }: { sessions: Session[] }) {
         const live = s.status === "running" || s.status === "starting";
         return (
           <li key={s.id} className={cx("flex items-start gap-3 border-line p-4 max-sm:border-b sm:border-r", live && "bg-surface-2")} aria-current={live ? "step" : undefined}>
-            <span className={cx("grid size-6 shrink-0 place-items-center rounded-full border font-mono text-[11px]", done ? "border-ok bg-ok text-black" : live ? "border-ink text-ink" : s.status === "failed" ? "border-bad text-bad" : "border-line-strong text-ink-3")}>{done ? <Check size={13} aria-hidden /> : i + 1}</span>
+            <span className={cx("grid size-6 shrink-0 place-items-center rounded-full border font-mono text-[13px]", done ? "border-ok bg-ok text-black" : live ? "border-accent text-ink" : s.status === "failed" ? "border-bad text-bad" : "border-line-strong text-ink-3")}>{done ? <Check size={13} aria-hidden /> : i + 1}</span>
             <span className="min-w-0">
               <span className={cx("block text-[14px] leading-snug", done || live ? "text-ink" : "text-ink-2")}>{s.title}</span>
-              <span className="block truncate text-[12px] text-ink-3">{live ? agents.find((a) => a.id === s.agentId)?.displayName ?? s.agentId : s.status === "queued" ? "Waiting" : done ? "Done" : s.status === "failed" ? "Needs you" : "Stopped"}</span>
+              <span className="block truncate text-[13px] text-ink-3">{live ? agents.find((a) => a.id === s.agentId)?.displayName ?? s.agentId : s.status === "queued" ? "Waiting" : done ? "Done" : s.status === "failed" ? "Needs you" : "Stopped"}</span>
             </span>
           </li>
         );

@@ -58,7 +58,7 @@ export function RunsView() {
           body={q ? "Try other words, or clear the search." : filter === "all" ? "Start one in the Playground. Each run shows its agents, live output and changed files here." : "Change the filter to see other runs."}
           action={
             filter === "all" && !q ? (
-              <Link href="/playground" className="btn-step inline-flex h-[34px] items-center rounded-[var(--radius-control)] border border-accent bg-accent px-3.5 font-mono text-[12px] font-medium tracking-[0.04em] text-accent-ink hover:bg-accent-hover">
+              <Link href="/playground" className="btn-step inline-flex h-[34px] items-center rounded-[var(--radius-control)] border border-accent bg-accent px-3.5 text-[13px] font-medium text-accent-ink hover:bg-accent-hover">
                 Open the Playground
               </Link>
             ) : undefined

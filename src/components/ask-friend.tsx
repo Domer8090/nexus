@@ -20,17 +20,17 @@ export function replyToFeedback(r: HelpReply) {
 /** Quiz card: think first, then reveal. */
 function Explained({ x }: { x: Explanation }) {
   return (
-    <div className="flex flex-col gap-2 border-t border-line pt-3 text-[13.5px]">
+    <div className="flex flex-col gap-2 border-t border-line pt-3 text-[14px]">
       <p className="text-ink">{x.summary}</p>
       <ol className="list-decimal pl-5 text-ink-2">{x.how.map((h, i) => <li key={i}>{h}</li>)}</ol>
-      {x.quiz.length > 0 && <p className="mt-1 font-medium">Could you explain it to someone? Answer, then open.</p>}
+      {x.quiz.length > 0 && <p className="mt-1 font-medium">Could you explain it to someone? Think of your answer, then open it.</p>}
       {x.quiz.map((q, i) => (
         <details key={i} className="rounded-[var(--radius-control)] border border-line px-3 py-2">
           <summary className="cursor-pointer">{q.q}</summary>
           <p className="mt-1 text-ink-2">{q.a}</p>
         </details>
       ))}
-      <p className="text-[12px] text-ink-3">By {x.engine}, for {READERS[x.reader].toLowerCase()}. It can be wrong; check it against the diff.</p>
+      <p className="text-[13px] text-ink-3">By {x.engine}, for {READERS[x.reader].toLowerCase()}. It can be wrong; check it against the diff.</p>
     </div>
   );
 }
@@ -110,9 +110,9 @@ export function AskFriend({ s, open, onClose, onChanged, notify }: { s: Session;
               setErr(null);
             }}
             options={[
-              { value: "understand", label: "Understand" },
-              { value: "ask", label: "Ask" },
-              { value: "replies", label: `Replies${replies.length ? ` (${replies.length})` : ""}` },
+              { value: "understand", label: "1 Understand" },
+              { value: "ask", label: "2 Ask" },
+              { value: "replies", label: `3 Replies${replies.length ? ` (${replies.length})` : ""}` },
             ]}
           />
           {tab === "understand" && (
@@ -126,12 +126,12 @@ export function AskFriend({ s, open, onClose, onChanged, notify }: { s: Session;
                   {busy ? <Spinner /> : <GraduationCap size={15} aria-hidden />} Explain this change
                 </Button>
               </div>
-              <p className="text-[12.5px] text-ink-3">
+              <p className="text-[13px] text-ink-3">
                 {using === "backboard"
                   ? "Sends the task and the diff to Backboard. Lines that look like secrets, emails and secret files are removed first."
                   : using === "local"
-                    ? `Runs on this computer.${engines?.backboard ? "" : " For a stronger model, add BACKBOARD_API_KEY to .env.local."}`
-                    : "Start Ollama, or add BACKBOARD_API_KEY to .env.local and restart Nexus."}
+                    ? `Runs on this computer.${engines?.backboard ? "" : " For a stronger model, add BACKBOARD_API_KEY to ~/.nexus/.env (or .env.local when running from source)."}`
+                    : "Start Ollama, or add BACKBOARD_API_KEY to ~/.nexus/.env (or .env.local from source) and restart Nexus."}
               </p>
               {help?.explanation && <Explained x={help.explanation} />}
             </>
@@ -141,7 +141,7 @@ export function AskFriend({ s, open, onClose, onChanged, notify }: { s: Session;
               <Field label="What would you like help with?" htmlFor="ask-friend" hint="Your friend gets one file that opens in any browser. No account or app needed, and nothing is uploaded.">
                 <textarea id="ask-friend" rows={3} maxLength={600} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Does the sign-up page make sense to you?" className={inputClass} />
               </Field>
-              <p className="text-[12.5px] text-ink-3">
+              <p className="text-[13px] text-ink-3">
                 The file holds your project&apos;s name, the task, and the code changes. Nexus hides what looks like a secret, but read it before you send it. {help?.explanation ? "It includes the explanation you made." : "Make an explanation first to include it."}
               </p>
               <div><Button variant="primary" disabled={busy || !ask.trim()} onClick={doPacket}>{busy ? <Spinner /> : <Download size={15} aria-hidden />} Save help file</Button></div>
@@ -150,17 +150,23 @@ export function AskFriend({ s, open, onClose, onChanged, notify }: { s: Session;
           {tab === "replies" && draft === null && (
             <>
               {replies.map((r, i) => (
-                <div key={i} className="rounded-[var(--radius-control)] border border-line px-3 py-2.5 text-[13.5px]">
+                <div key={i} className="rounded-[var(--radius-control)] border border-line px-3 py-2.5 text-[14px]">
                   <p className="font-medium">{r.from}: {VERDICT[r.verdict]} <span className="font-normal text-ink-3">{timeAgo(r.at)}</span></p>
                   {r.overall && <p className="whitespace-pre-wrap text-ink-2">{r.overall}</p>}
-                  {r.notes.map((n, j) => <p key={j} className="text-ink-2"><span className="font-mono text-[12px]">{n.file}</span>: {n.text}</p>)}
+                  {r.notes.map((n, j) => <p key={j} className="text-ink-2"><span className="font-mono text-[13px]">{n.file}</span>: {n.text}</p>)}
                   {(r.overall || r.notes.length > 0) && s.status !== "discarded" && <Button size="sm" onClick={() => setDraft(replyToFeedback(r))}>Turn into a change</Button>}
                 </div>
               ))}
-              <Field label="Paste a reply" htmlFor="paste-reply" hint={help ? "Your friend presses Copy reply at the end of the file." : "Save a help file on the Ask step first."}>
-                <textarea id="paste-reply" rows={3} value={reply} disabled={!help?.ask} onChange={(e) => setReply(e.target.value)} className={cx(inputClass, "font-mono text-[12px]")} />
+              <Field label="Paste a reply" htmlFor="paste-reply" hint={help?.ask ? "Your friend presses Copy reply or Save reply at the end of the file. Paste it here or load the saved file." : "Save a help file on the Ask step first."}>
+                <textarea id="paste-reply" rows={3} value={reply} disabled={!help?.ask} onChange={(e) => setReply(e.target.value)} className={cx(inputClass, "font-mono text-[13px]")} />
               </Field>
-              <div><Button variant="primary" disabled={busy || !reply.trim()} onClick={doReply}>Add reply</Button></div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="primary" disabled={busy || !reply.trim()} onClick={doReply}>Add reply</Button>
+                <label className={cx("inline-flex h-9 cursor-pointer items-center rounded-[var(--radius-control)] border border-line-strong px-3 text-[14px] text-ink hover:bg-surface-2", !help?.ask && "pointer-events-none opacity-50")}>
+                  Load reply file
+                  <input type="file" accept=".json,application/json,text/plain" className="sr-only" disabled={!help?.ask} onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then(setReply); e.target.value = ""; }} />
+                </label>
+              </div>
             </>
           )}
           {tab === "replies" && draft !== null && (

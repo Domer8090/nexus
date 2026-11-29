@@ -54,7 +54,7 @@ export function Checkpoints({ workflow, live, onRestored }: { workflow: string; 
               <li key={c.id} className="flex items-center gap-3 py-2.5">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] text-ink">{c.label}</span>
-                  <span className="text-[12px] text-ink-3">{timeAgo(c.at)}</span>
+                  <span className="text-[13px] text-ink-3">{timeAgo(c.at)}</span>
                 </span>
                 <Button size="sm" disabled={busy || live} onClick={() => setAsk(c)}>
                   Restore

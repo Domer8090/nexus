@@ -10,6 +10,7 @@ import { useWorkspace } from "@/components/workspace-context";
 import { timeAgo, useApi } from "@/lib/client";
 import { tidyPath } from "@/lib/format";
 import type { AgentStatus, PresetId, Session } from "@/lib/types";
+import { ContinueCard } from "@/components/continue-card";
 import { FolderPicker } from "@/components/folder-picker";
 import { MosaicSky, PixelText } from "@/components/mosaic";
 
@@ -78,21 +79,21 @@ function Onboarding({ onPick }: { onPick: () => void }) {
   const total = steps.filter((x) => !x.optional).length;
   return (
     <section aria-labelledby="onb" className="panel flex flex-wrap items-center gap-3 p-4 sm:p-5">
-      <span className="grid size-7 shrink-0 place-items-center rounded-full border border-line-strong font-mono text-[12px] text-ink-2">{doneCount + 1}</span>
+      <span className="grid size-7 shrink-0 place-items-center rounded-full border border-line-strong font-mono text-[13px] text-ink-2">{doneCount + 1}</span>
       <div className="min-w-0 flex-1">
         <h2 id="onb" className="text-[14px] font-semibold text-ink">
           Set up Nexus: {next.title.toLowerCase()}
         </h2>
-        <p className="text-[12.5px] text-ink-2">
+        <p className="text-[13px] text-ink-2">
           {next.body} Step {doneCount + 1} of {total}.
         </p>
       </div>
       {next.href ? (
-        <Link href={next.href} className="btn-step inline-flex h-9 items-center rounded-[var(--radius-control)] border border-ink bg-ink px-3.5 font-mono text-[11.5px] font-semibold text-canvas">
+        <Link href={next.href} className="btn-step inline-flex h-9 items-center rounded-[var(--radius-control)] border border-accent bg-accent px-3.5 text-[13px] font-semibold text-accent-ink">
           {next.cta}
         </Link>
       ) : (
-        <button onClick={next.action} className="btn-step inline-flex h-9 items-center rounded-[var(--radius-control)] border border-ink bg-ink px-3.5 font-mono text-[11.5px] font-semibold text-canvas">
+        <button onClick={next.action} className="btn-step inline-flex h-9 items-center rounded-[var(--radius-control)] border border-accent bg-accent px-3.5 text-[13px] font-semibold text-accent-ink">
           {next.cta}
         </button>
       )}
@@ -107,6 +108,7 @@ export function HomeView() {
   const [picker, setPicker] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [preset, setPreset] = useState<PresetId>("swarm");
+  const [changing, setChanging] = useState(false);
   const [focused, setFocused] = useState(false);
   const typed = useTypedExample(!goal && !focused);
   const sessions = useApi<{ sessions: Session[] }>(`/api/sessions${project ? `?projectId=${project.id}` : ""}`, { interval: 4000 });
@@ -134,7 +136,7 @@ export function HomeView() {
         <MosaicSky />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_0_0/0.35),transparent_35%,rgb(0_0_0/0.75))]" />
         <div className="relative mx-auto flex min-h-[min(640px,82svh)] max-w-5xl flex-col justify-end px-4 pt-16 pb-8 sm:px-6 sm:pb-10">
-          <p className="mb-5 font-mono text-[12px] text-white/60">{project ? `${project.name}  ${tidyPath(project.path)}` : "No project selected"}</p>
+          <p className="mb-5 font-mono text-[13px] text-white/60">{project ? `${project.name}  ${tidyPath(project.path)}` : "No project selected"}</p>
           <h2 id="home-title" className="sr-only">
             Describe it. Agents build it.
           </h2>
@@ -142,7 +144,7 @@ export function HomeView() {
             <PixelText text="Describe it." className="w-[78%]" />
             <PixelText text="Agents build it." line={1} className="mt-[1.4%] w-full text-white/50" />
           </div>
-          <p className="mt-6 max-w-md text-[15px] leading-relaxed font-light text-white/70">Your installed coding agents and a local model plan, build and review it together. On this computer, with their own sign-in.</p>
+          <p className="mt-6 max-w-md text-[15px] leading-relaxed font-light text-white/70">Your coding agents build it on this computer. Then a friend, classmate or teacher can look it over from any phone, with no account.</p>
 
           <div data-tour="composer" className="mt-7 w-full max-w-3xl rounded-[var(--radius-panel)] border border-white/15 bg-black/60 p-3 backdrop-blur-xl focus-within:border-white/40">
             <label htmlFor="home-goal" className="sr-only">
@@ -173,6 +175,7 @@ export function HomeView() {
                 </p>
               )}
             </div>
+            {changing ? (
             <div role="radiogroup" aria-label="How to build it" className="mt-2 flex flex-wrap gap-1.5 border-t border-white/10 pt-3">
               {PRESETS.map((p) => (
                 <button
@@ -181,36 +184,45 @@ export function HomeView() {
                   role="radio"
                   aria-checked={preset === p.id}
                   title={p.body}
-                  onClick={() => setPreset(p.id)}
+                  onClick={() => {
+                    setPreset(p.id);
+                    setChanging(false);
+                  }}
                   className={cx(
-                    "h-7 rounded-[var(--radius-chip)] border px-2.5 font-mono text-[11.5px] transition-colors",
-                    preset === p.id ? "border-white bg-white text-black" : "border-white/15 bg-white/5 text-white/75 hover:border-white/30 hover:bg-white/10",
+                    "h-7 rounded-[var(--radius-chip)] border px-2.5 font-mono text-[13px] transition-colors",
+                    preset === p.id ? "border-accent bg-accent-soft text-white" : "border-white/15 bg-white/5 text-white/75 hover:border-white/30 hover:bg-white/10",
                   )}
                 >
                   {p.title}
                 </button>
               ))}
             </div>
+            ) : (
+              <p className="mt-2 flex items-center gap-2 border-t border-white/10 pt-3 text-[14px] text-white/75">
+                {PRESETS.find((p) => p.id === preset)?.title}
+                <button type="button" onClick={() => setChanging(true)} className="text-accent underline underline-offset-2">
+                  Change
+                </button>
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <span className={cx("min-w-0 basis-full text-[12px] sm:flex-1 sm:basis-auto", hint ? "text-warn" : "text-white/45")} role={hint ? "alert" : undefined}>
+              <span className={cx("min-w-0 basis-full text-[13px] sm:flex-1 sm:basis-auto", hint ? "text-warn" : "text-white/70")} role={hint ? "alert" : undefined}>
                 {hint ?? `${PRESETS.find((p) => p.id === preset)?.body}. Enter goes to the questions, Shift+Enter adds a line. Nothing runs until you approve.`}
               </span>
-              <span className="btn-pair flex">
-                <button type="button" onClick={go} className="btn-step inline-flex h-[34px] items-center gap-1.5 rounded-[var(--radius-control)] border border-white bg-white px-3.5 font-mono text-[11.5px] font-semibold tracking-[0.06em] text-black hover:bg-white/90">
+              <span className="flex">
+                <button type="button" onClick={go} className="btn-step inline-flex h-[34px] items-center gap-1.5 rounded-[var(--radius-control)] border border-accent bg-accent px-3.5 text-[13px] font-semibold text-accent-ink hover:bg-accent-hover">
                   Continue to questions <ArrowRight size={13} aria-hidden />
                 </button>
-                <Link href="/playground" className="btn-step inline-flex h-[34px] items-center rounded-[var(--radius-control)] border border-white/30 bg-white/10 px-3.5 font-mono text-[11.5px] font-semibold tracking-[0.06em] text-white backdrop-blur-sm hover:bg-white/20">
-                  Playground
-                </Link>
               </span>
             </div>
           </div>
         </div>
       </section>
 
+      <ContinueCard />
       {setupNeeded && <Onboarding onPick={() => setPicker(true)} />}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section aria-labelledby="act" className="panel p-4">
           <div className="mb-3 flex items-baseline justify-between">
             <div>
@@ -219,7 +231,7 @@ export function HomeView() {
                 {running.length ? `${running.length} sessions running` : "Recent sessions"}
               </h2>
             </div>
-            <Link href="/runs" className="text-[12.5px] text-ink-3 hover:text-accent">
+            <Link href="/runs" className="text-[13px] text-ink-3 hover:text-accent">
               All runs
             </Link>
           </div>
@@ -235,7 +247,7 @@ export function HomeView() {
                       {a ? <AgentMark agent={a} size="sm" /> : <Play size={14} aria-hidden />}
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] text-ink">{s.title}: {s.brief.replace(/^#+.*\n/, "").split("\n").find(Boolean)?.slice(0, 80)}</span>
-                        <span className="text-[11.5px] text-ink-3">{timeAgo(s.createdAt)}</span>
+                        <span className="text-[13px] text-ink-3">{timeAgo(s.createdAt)}</span>
                       </span>
                       <SessionBadge status={s.status} />
                     </Link>
@@ -254,7 +266,7 @@ export function HomeView() {
                 Agents on this machine
               </h2>
             </div>
-            <Link href="/agents" className="text-[12.5px] text-ink-3 hover:text-accent">
+            <Link href="/agents" className="text-[13px] text-ink-3 hover:text-accent">
               Fleet
             </Link>
           </div>

@@ -58,7 +58,7 @@ export function QuestionDock({ id, goal, kind, live, floating }: { id: string; g
     <>
       <MessageCircleQuestion size={18} className="shrink-0" aria-hidden />
       <span className="min-w-0 flex-1 text-left text-[15px] text-ink">{waiting.length ? "Nexus has a few questions" : "Your answers are in"}</span>
-      {waiting.length > 0 && <span className="tabular rounded-full bg-ink px-2 py-0.5 font-mono text-[11px] text-canvas">{waiting.length}</span>}
+      {waiting.length > 0 && <span className="tabular rounded-full bg-accent-soft px-2 py-0.5 text-[13px] text-ink">{waiting.length}</span>}
     </>
   );
   return (
@@ -75,7 +75,7 @@ export function QuestionDock({ id, goal, kind, live, floating }: { id: string; g
         <div className="border-t border-line p-4">
           {q && live ? (
             <div key={q.id} className="rise-in flex flex-col gap-3">
-              {q.source === "agent" && <p className="text-[12px] text-warn">The agent got stuck here: {q.from}</p>}
+              {q.source === "agent" && <p className="text-[13px] text-warn">The agent got stuck here: {q.from}</p>}
               <p className="text-[18px] leading-snug text-ink">{q.text}</p>
               <div className="flex flex-col gap-2" role="group" aria-label={q.text}>
                 {q.options.map((o) => (
@@ -100,7 +100,7 @@ export function QuestionDock({ id, goal, kind, live, floating }: { id: string; g
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => send("answer", null)}>
                   Skip
                 </Button>
-                <span className="ml-auto text-[12px] text-ink-3">{ask.data?.generating ? "Thinking of more…" : answered ? `${answered} answered` : "Building doesn't wait for these"}</span>
+                <span className="ml-auto text-[13px] text-ink-3">{ask.data?.generating ? "Thinking of more…" : answered ? `${answered} answered` : "Building doesn't wait for these"}</span>
               </div>
             </div>
           ) : null}

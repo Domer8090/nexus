@@ -55,7 +55,7 @@ export function FolderPicker({ open, onClose, onPicked }: { open: boolean; onClo
         <label htmlFor="typed-path" className="sr-only">
           Folder path
         </label>
-        <input id="typed-path" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="~/code/my-app" className={cx(inputClass, "font-mono text-[12.5px]")} />
+        <input id="typed-path" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="~/code/my-app" className={cx(inputClass, "font-mono text-[13px]")} />
         <Button type="submit" disabled={!typed.trim() || busy}>
           Add path
         </Button>
@@ -66,7 +66,7 @@ export function FolderPicker({ open, onClose, onPicked }: { open: boolean; onClo
         </p>
       )}
       <div className="rounded-[var(--radius-control)] border border-line">
-        <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-3 py-2 font-mono text-[12px] text-ink">
+        <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-3 py-2 font-mono text-[13px] text-ink">
           {b.data?.parent && (
             <button type="button" aria-label="Up one folder" onClick={() => setDir(b.data!.parent!)} className="rounded p-0.5 hover:bg-surface">
               <CornerLeftUp size={14} />

@@ -47,6 +47,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[id]/a
   }
   if (a.action === "revise") {
     if (["running", "starting", "queued"].includes(s.status)) return bad("Wait for the session to finish first.");
+    if (s.status === "discarded") return bad("This session's changes were discarded, so there is nothing to revise. Start a new task instead.");
     try {
       return Response.json({ session: revise(id, a.feedback) });
     } catch (e) {
