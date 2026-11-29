@@ -2,6 +2,21 @@
 
 **Build with your coding agents. Then let a real person help.**
 
+## Get it
+
+- **Mac:** download `Nexus.dmg` from [Releases](https://github.com/Domer8090/nexus/releases/latest), open it, drag Nexus to Applications. Node.js is inside the app: nothing else to install. First open: right-click Nexus, Open (it isn't notarized by Apple).
+- **iPhone:** open `ios/Nexus.xcodeproj` in Xcode, pick your phone, press Run. Then on the Mac: Settings, Phone, Pair a phone, and scan the code.
+- **From source:** `npm install` then `npm run app`. That's all: no Python, no requirements files, no API keys.
+
+You need at least one coding agent you already use, signed in with your own account: [Claude Code](https://claude.com/claude-code) or [Codex](https://developers.openai.com/codex). No local model is needed.
+
+## What's new
+
+- **Talk to agents while they work.** Your message reaches Claude Code in about a second, mid-run, with no restart.
+- **Free limit resets, used for you.** Turn on "Use free resets automatically" (Settings, Agents). When a step hits a limit, Nexus spends one free Claude or Codex reset and keeps going, at most once per agent every 15 minutes. Claude's come from Claude Code's own reset screen; Codex's from the Codex app server. Otherwise the step moves to another signed-in agent, or waits for the reset time.
+- **No local model needed.** Explanations use the fastest model you already have: the hackathon's free Backboard credits if you add the key, else Claude Haiku through your Claude Code sign-in (about 2 seconds), else Codex, else Ollama.
+- **Nexus for iPhone.** Watch runs, message agents, review diffs and apply them, start tasks, from your phone. Works on your Wi-Fi, and anywhere through Tailscale.
+
 ## Ask a friend
 
 Students now build alone with AI agents. They get code they can't explain and nobody to ask, because a helper would need the same tools and accounts. Nexus fixes that in three steps on every finished run:
@@ -16,7 +31,7 @@ See a real one: [docs/sample-help-file.html](docs/sample-help-file.html).
 
 Nexus is a local-first control center for the AI coding tools already on your machine. Pick a project folder and describe a goal. Nexus asks a few clarifying questions, turns your answers into an optimized prompt, assembles a team of the agents on your machine (each on the job it does best), shows the exact commands, and runs the work while a live dashboard shows progress and a preview of the result. Each session edits its own git worktree, streams its activity, and waits for you to review the diff before anything touches your project.
 
-Agents run with their own sign-in (for example, your Claude account through Claude Code), never with an API key. Local models run through Ollama. One optional feature, Explain, can use a Backboard API key if you add one; it is off without it.
+Agents run with their own sign-in (for example, your Claude account through Claude Code), never with an API key. Ollama works too but is optional. Explain can use a Backboard API key if you add one; without it, it uses your agent sign-ins.
 
 ## Run it
 
@@ -48,7 +63,15 @@ npm start
 
 The Mac app is native SwiftUI (`desktop/native`): a sidebar of runs, New Task with Build or Plan and an agent picker, live steps, Stop (⌘.), Review and Apply with a file-by-file diff, Ask a Friend with the system save panel and Share menu (AirDrop, Messages, Mail), Agents, and Settings with usage-limit resets. It follows the Mac's light or dark appearance. Advanced terminals, Hackathon and Skills open in Classic View (⌘3), the web interface inside the app.
 
-The app talks to the same local engine as `npm run dev`. At each launch the engine makes a new secret that only the app receives; requests from the app carry it, and nothing else can use it. The app starts its own server on 127.0.0.1 and stops it, and any running agents, when you quit. It shares `~/.nexus` with `npm run dev`; don't run both while agents work. It uses the Node.js on your Mac (22.13 or newer), is built for this Mac's processor, and is not notarized by Apple, so another Mac will block it on first open. Optional settings such as `BACKBOARD_API_KEY` go in `~/.nexus/.env` for the app.
+The app talks to the same local engine as `npm run dev`. At each launch the engine makes a new secret that only the app receives; requests from the app carry it, and nothing else can use it. The app starts its own server on 127.0.0.1 and stops it, and any running agents, when you quit. It shares `~/.nexus` with `npm run dev`; don't run both while agents work. The release build carries its own Node.js (`NEXUS_NODE=/path/to/official/node npm run dmg`, which `.github/workflows/release.yml` does on every `v*` tag); a local build without it uses the Node.js on your Mac (22.13 or newer). It is built for Apple silicon and not notarized by Apple, so right-click, Open the first time. Optional settings such as `BACKBOARD_API_KEY` go in `~/.nexus/.env` for the app.
+
+## iPhone app
+
+`ios/` is Nexus for iPhone (SwiftUI, iOS 17+). It shares its data models with the Mac app (`desktop/native/Models.swift`).
+
+Pairing: on the Mac, Settings, Phone, Pair a phone shows a QR code. It holds a fresh 32-byte key for that phone. The key goes from screen to camera, never over the network, and the phone keeps it in its Keychain. Every request from the phone is signed with HMAC-SHA256 over the method, path, time and body hash; old, replayed or unsigned requests are refused. Bodies both ways are sealed with AES-256-GCM (a key derived from the pairing key), so others on the Wi-Fi can't read diffs or messages. The phone gateway (port 43118, started once a phone is paired and Nexus is open) passes on only what the phone needs: runs, logs, messages to agents, diffs, apply and discard, new tasks, and limit resets. Settings, adding project folders and help files stay Mac-only. Remove a phone on the Mac to cut it off at once. The phone shows a notice when a run finishes or needs you while the app is open; it doesn't poll in the background.
+
+On the same Wi-Fi it works out of the box. Away from home, install [Tailscale](https://tailscale.com) (free) on the Mac and the phone; Nexus puts the Tailscale address in the QR code too, so the phone reaches the Mac from anywhere.
 
 ## Modes
 
@@ -116,7 +139,7 @@ Nexus refuses a Codex sign-in that uses an API key, and removes `ANTHROPIC_API_K
 - **Review**: per-session diff, files touched, optional project check script (`npm run test|lint|typecheck|build`, after approval), Apply (copies the changes into your project as uncommitted edits, refusing on conflict), Discard (removes the worktree and branch), Ask for changes (resumes the agent's session).
 - **Scope guard** (`src/runtime/review.ts`): before you apply, every changed file is checked against the diff itself: deleted files, dependency files (`package.json`, lockfiles, `requirements.txt`…), project settings (`.env`, CI, `tsconfig`, config files), edits of 300 lines or more, and edits that mostly remove code. When the task names files or folders, files outside them are flagged and start unchecked. A task that names no files gets no outside check, because Nexus would only be guessing.
 - **Proof checks** (`src/runtime/proof.ts`): do the diff and the recorded commands back up what the agent said? Flags "tests pass" without a test run Nexus saw, a test run that failed or is older than the last edit, skipped, deleted or always-true tests, removed assertions, unfinished code, silenced errors, secrets, and imports missing from `package.json`. New packages can be looked up on npm (missing, or under 30 days old) when you press the button. These are patterns and can be wrong in both directions: a piped `npm test | tail` hides its exit code, and shell edits are not recorded as file events. Runs recorded before this feature kept only shortened commands, so Nexus says it couldn't confirm them.
-- **Understand it** (Ask a friend, first step): explains the change for someone new to code, a teammate, or someone who doesn't code, then asks three questions so you can check that you could explain it yourself. Uses Ollama, or Backboard when you pick it. Before a diff goes to Backboard, secret files, lines that look like secrets, emails and your home folder path are removed.
+- **Understand it** (Ask a friend, first step): explains the change for someone new to code, a teammate, or someone who doesn't code, then asks three questions so you can check that you could explain it yourself. Uses the fastest model you have: Backboard if its key is set, else Claude Haiku through Claude Code, else Codex, else Ollama (pick "On this computer" for Ollama only). Before a diff leaves Nexus, secret files, lines that look like secrets, emails and your home folder path are removed.
 - **Ask a friend** (`src/runtime/help.ts`): saves one HTML file with your question, the explanation, the proof checks and the diff. A friend opens it in any browser, with no account or install, writes notes and sends back a reply. You paste the reply, edit it, and only then can it go to the agent as a new step. Nexus uploads nothing; the file's content security policy blocks all network requests. Pattern matching can miss a secret, so read the file before sending it. Example: [docs/sample-help-file.html](docs/sample-help-file.html).
 - **Apply file by file**: tick the files to keep and Apply only those (`git diff <base> -- <files>`, then `git apply`). Unticked files stay in the worktree, so you can apply them later or discard the rest. The run shows "Applied 3 of 5 files".
 - **Change summary**: when Ollama runs, the light local model writes one sentence per file saying what changed (`/api/sessions/<id>/review?ai=1`, about 20 seconds with `llama3.2:3b`). It also says when a file may be off-task. That is shown as the model's opinion and never unchecks a file, because a 3B model gets it wrong often: in testing it called the only file of a "improve the app" task unrelated. Without Ollama the checks above still run and the drawer says there are no summaries.
@@ -192,7 +215,7 @@ All panes share one server-sent event stream (`/api/advanced/stream`), so four p
 ### Prompt intelligence
 
 - A deterministic template engine writes the brief: it keeps your words, adds context (detected stack), constraints, deliverables and a done-when list, and marks inferred scope as optional. A line diff shows your words against the brief.
-- Optional refinement with a local Ollama model. No hidden call to any provider.
+- Optional refinement with a local Ollama model. Explanations call a model only when you press Explain.
 - Output style: Normal, Concise, Aggressive compression, passed to Claude Code as an appended system prompt that keeps code, commands, paths, errors and warnings exact. Savings depend on the agent and task; Nexus shows measured token counts per run and claims no fixed percentage.
 
 ### MCP
@@ -205,7 +228,7 @@ Monochrome: black canvas, white ink in opacity steps, white as the only action c
 
 ## Backboard (optional)
 
-Put `BACKBOARD_API_KEY` in `.env.local` (ignored by git) and restart. Nexus calls `POST https://app.backboard.io/api/threads/messages` with memory off, only when you press Explain with Backboard picked. The key is not stored in the database, sent to the browser, or passed to agents and project scripts. `BACKBOARD_MODEL=provider/model` overrides Backboard's default model. The request and error handling are covered by tests with a stubbed server; it has not yet been run against a live key.
+Put `BACKBOARD_API_KEY` in `.env.local` (ignored by git) and restart. Nexus calls `POST https://app.backboard.io/api/threads/messages` with memory off, only when you press Explain (it is tried first when the key is set). The key is not stored in the database, sent to the browser, or passed to agents and project scripts. `BACKBOARD_MODEL=provider/model` overrides Backboard's default model. The request and error handling are covered by tests with a stubbed server; it has not yet been run against a live key.
 
 ## Security
 
@@ -214,7 +237,7 @@ Put `BACKBOARD_API_KEY` in `.env.local` (ignored by git) and restart. Nexus call
 - Never stores API keys or OAuth tokens in its database. The optional Backboard key stays in `.env.local`. Credentials stay in each agent's own store. Account details from `claude auth status` are reduced to sign-in method and plan; email and organization IDs are dropped.
 - Agent sessions run with `--permission-prompts none`, plan mode for read-only roles, `acceptEdits` for builders, and the shell and web tools blocked unless you allow them. Nexus never uses `--dangerously-skip-permissions`.
 - Logs, events, command previews and the audit trail redact keys, tokens, bearer headers and email addresses.
-- Installs, MCP changes, applying or discarding changes, check scripts and data reset each need explicit approval in the UI.
+- Installs, MCP changes, applying or discarding changes, check scripts and data reset each need explicit approval in the UI (on the Mac or the paired phone). Free limit resets are spent without asking only when you turn on "Use free resets automatically".
 
 ## Data
 

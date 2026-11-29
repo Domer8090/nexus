@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 
 /// The engine's JSON, decoded leniently: anything the native screens don't use is left out.
+/// Shared by the Mac app and Nexus for iPhone (ios/).
 
 struct Project: Codable, Identifiable, Hashable {
   let id: String
@@ -185,6 +186,7 @@ struct EngineSettings: Codable {
   let concurrency: Int?
   let mode: String?
   let keepAwake: Bool?
+  let autoResets: Bool?
 }
 
 // MARK: helpers
@@ -198,8 +200,13 @@ extension String {
   }
   /// Paths under the home folder as ~/...
   var tildePath: String {
+    #if os(macOS)
     let home = FileManager.default.homeDirectoryForCurrentUser.path
     return hasPrefix(home) ? "~" + dropFirst(home.count) : self
+    #else
+    // On the phone the paths are the Mac's: /Users/<name>/... reads as ~/...
+    return replacingOccurrences(of: #"^/Users/[^/]+"#, with: "~", options: .regularExpression)
+    #endif
   }
   /// Markdown the agent wrote, without checklists or code fences, ready for Text.
   var cleanedReply: String {
@@ -208,6 +215,19 @@ extension String {
     s = s.replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
     return s.trimmingCharacters(in: .whitespacesAndNewlines)
   }
+}
+
+/// The agent's words arrive in small streamed pieces: joined, each reply reads as one block.
+func mergeText(_ events: [AgentEvent]) -> [AgentEvent] {
+  var out: [AgentEvent] = []
+  for e in events {
+    if e.kind == "text", let last = out.last, last.kind == "text" {
+      out[out.count - 1] = AgentEvent(id: last.id, kind: "text", text: last.text + e.text, at: last.at)
+    } else {
+      out.append(e)
+    }
+  }
+  return out
 }
 
 func compactTokens(_ n: Int) -> String {

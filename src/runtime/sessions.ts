@@ -13,6 +13,7 @@ import { timeContext } from "@/lib/modes";
 import { PLAN_INSTRUCTION } from "@/lib/where";
 import { bestModel } from "@/lib/model-pick";
 import { startPowerWatch, waitForNetwork } from "./power";
+import { autoResetsOn, spendFreeReset } from "./resets";
 import { describe, limitsFor, resetsAt } from "./limits";
 import { notesContext } from "./notes";
 import { getHelp, saveHelp } from "./help";
@@ -198,8 +199,7 @@ export function resumeAfterReset(agentId: string): number {
       if (!state.queue.includes(s.id) && !state.handles.has(s.id)) state.queue.push(s.id);
     } else {
       addEvent(s.id, "system", "The usage limit was reset. Running this step again.");
-      retry(s.id);
-      update(s.id, { ignoreLimit: true });
+      retry(s.id, true);
     }
   }
   pump();
@@ -369,8 +369,8 @@ export function revise(sessionId: string, feedback: string, images: string[] = [
   return s;
 }
 
-export function retry(sessionId: string): Session {
-  const s = update(sessionId, { status: "queued", error: null, summary: null, usage: null, startedAt: null, endedAt: null, notice: null, retryAt: null, ignoreLimit: false });
+export function retry(sessionId: string, ignoreLimit = false): Session {
+  const s = update(sessionId, { status: "queued", error: null, summary: null, usage: null, startedAt: null, endedAt: null, notice: null, retryAt: null, ignoreLimit });
   if (!s) throw new Error("Session not found.");
   addEvent(s.id, "system", "Retry requested.");
   state.queue.push(s.id);
@@ -461,6 +461,16 @@ export function say(sessionId: string, text: string, images: string[], now: bool
     return r;
   }
   if (s.status === "discarded") throw new Error("This step's changes were discarded. Start a new task instead.");
+  const h0 = state.handles.get(s.id);
+  // Agents that read messages mid-run get it straight away: no stop, no restart.
+  if (s.status === "running" && h0?.send) {
+    const pics = images.length ? `\n\nPictures from the user. Look at them before you change anything; red marks show what they mean:\n${images.map((f) => `- ${f}`).join("\n")}` : "";
+    if (h0.send(`Message from the user while you work:\n${text}${pics}\n\nDo this, keep what already works, then carry on with your task.`)) {
+      note(s.id);
+      addEvent(s.id, "system", "Sent to the agent while it works. It reads it at its next step.");
+      return getSession(s.id)!;
+    }
+  }
   const next = update(s.id, (x) => ({ inbox: [...(x.inbox ?? []), { text, images }] }))!;
   note(s.id);
   const h = state.handles.get(s.id);
@@ -673,6 +683,16 @@ async function start(s0: Session) {
   const lim = s.ignoreLimit ? null : limitsFor(s.agentId);
   if (lim?.level === "out") {
     state.handles.delete(s.id);
+    // Turned on in Settings: spend a free reset and keep this agent.
+    if (autoResetsOn()) {
+      const r = await spendFreeReset(s.agentId, s.cwd);
+      addEvent(s.id, "system", r.ok ? `${describe(lim)} ${r.text} Starting now.` : `Tried a free reset: ${r.text}`);
+      if (r.ok) {
+        update(s.id, { status: "queued", ignoreLimit: true });
+        state.queue.unshift(s.id);
+        return pump();
+      }
+    }
     if (await handOff(s.id, `${describe(lim)} Its usage limit is reached.`)) return pump();
     // Nobody else can take it: hold the step until the full window resets, then start it.
     const at = resetsAt(lim);
@@ -809,6 +829,12 @@ async function start(s0: Session) {
   const result = await handle.done;
   state.handles.delete(sid);
   const cancelled = result.error === "Stopped by you.";
+  // Messages sent mid-run that the agent never got to: back in the inbox, so they aren't lost.
+  const missed = handle.unanswered?.() ?? [];
+  if (missed.length) {
+    update(sid, (x) => ({ inbox: [...missed.map((text) => ({ text, images: [] as string[] })), ...(x.inbox ?? [])] }));
+    addEvent(sid, "system", `The agent stopped before reading ${missed.length === 1 ? "your last message" : `${missed.length} of your messages`}. Nexus keeps ${missed.length === 1 ? "it" : "them"} and sends ${missed.length === 1 ? "it" : "them"} next.`);
+  }
   const after = getSession(sid);
   if (after && after.permissions.editFiles && (result.ok || (cancelled && after.steering))) {
     try {
@@ -824,6 +850,14 @@ async function start(s0: Session) {
     state.queue.unshift(sid);
     pump();
     return;
+  }
+  if (!result.ok && !cancelled && classifyFailure(result.error) === "limit" && autoResetsOn()) {
+    const r = await spendFreeReset(after?.agentId ?? s.agentId, s.cwd);
+    addEvent(sid, "system", r.ok ? `Hit the usage limit. ${r.text} Running this step again.` : `Hit the usage limit. Tried a free reset: ${r.text}`);
+    if (r.ok) {
+      retry(sid, true);
+      return;
+    }
   }
   if (!result.ok && !cancelled && (await handOff(sid, result.error ?? ""))) {
     pump();

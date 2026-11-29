@@ -37,6 +37,13 @@ export type RunningHandle = {
   cancel(): void;
   /** OS process id of the agent, when it runs as a child process. */
   pid?: number;
+  /**
+   * Gives the agent a message while it works, without stopping it. Present only for agents that
+   * read new messages mid-run. Returns false when the agent can no longer take one.
+   */
+  send?(text: string): boolean;
+  /** Messages given with send() that the agent never answered (it exited first). */
+  unanswered?(): string[];
 };
 
 export interface AgentAdapter {

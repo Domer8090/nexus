@@ -6,7 +6,7 @@ import { Button, ConfirmDialog, cx } from "./ui";
 import { api, useApi } from "@/lib/client";
 
 type Codex = { ok: true; available: number; credits: { id: string; title: string | null; expiresAt: string | null }[]; allowed: boolean | null; usedPercent: number | null; resetsAt: string | null } | { ok: false; error: string };
-type Data = { codex: Codex; claude: { url: string } };
+type Data = { codex: Codex; claude: { url: string; canUse: boolean }; auto: boolean };
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" }) : "no end date");
 
@@ -21,6 +21,31 @@ export function LimitResets({ only, compact, className }: { only?: "codex" | "cl
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
+  const [askClaude, setAskClaude] = useState(false);
+
+  const setAuto = async (on: boolean) => {
+    try {
+      await api("/api/settings", { method: "PATCH", body: { autoResets: on } });
+      setMsg(on ? "Nexus now uses a free reset by itself when a step hits a limit." : "Automatic resets are off. Nexus asks you first.");
+      reload();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+
+  const spendClaude = async () => {
+    setAskClaude(false);
+    setBusy("claude");
+    setMsg(null);
+    try {
+      const r = await api<{ outcome: string; text: string; started: number }>("/api/limits/reset", { body: { agent: "claude-code", use: true } });
+      setMsg(`${r.text}${r.started ? ` ${r.started} waiting step${r.started === 1 ? "" : "s"} started.` : ""}`);
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const spendCodex = async () => {
     setAsk(false);
@@ -91,8 +116,13 @@ export function LimitResets({ only, compact, className }: { only?: "codex" | "cl
         <div className="flex flex-wrap items-center gap-3">
           <RotateCcw size={15} className="shrink-0 text-ink-3" aria-hidden />
           <p className="min-w-0 flex-1 text-[14px] text-ink">
-            <span className="font-medium">Claude</span> <span className="text-ink-2">{opened ? "Press Reset for free there, then continue here." : "Resets are used on your Claude usage page."}</span>
+            <span className="font-medium">Claude</span> <span className="text-ink-2">{opened ? "Press Reset for free there, then continue here." : data?.claude.canUse ? "Nexus can open Claude Code's reset screen and use one for you." : "Resets are used on your Claude usage page."}</span>
           </p>
+          {data?.claude.canUse && !opened && (
+            <Button size="sm" onClick={() => setAskClaude(true)} disabled={busy === "claude"}>
+              {busy === "claude" ? "Checking…" : "Use a reset"}
+            </Button>
+          )}
           {opened ? (
             <Button size="sm" onClick={continueClaude} disabled={busy === "claude"}>
               {busy === "claude" ? "Starting…" : "I reset it, continue"}
@@ -105,10 +135,19 @@ export function LimitResets({ only, compact, className }: { only?: "codex" | "cl
               onClick={() => setOpened(true)}
               className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-control)] border border-line-strong px-3 text-[13px] font-medium text-ink hover:bg-surface-2"
             >
-              Open Claude usage <ExternalLink size={13} aria-hidden />
+              Usage page <ExternalLink size={13} aria-hidden />
             </a>
           )}
         </div>
+      )}
+      {!compact && data && (
+        <label className="flex items-start gap-2.5 text-[14px] text-ink">
+          <input type="checkbox" className="mt-1 size-4 accent-[var(--color-accent)]" checked={data.auto} onChange={(e) => setAuto(e.target.checked)} />
+          <span>
+            <span className="font-medium">Use free resets automatically</span>
+            <span className="block text-[13px] text-ink-2">When a step hits a limit, Nexus spends one free reset for that agent and keeps going. At most one try per agent every 15 minutes. Otherwise it moves the step to another agent or waits.</span>
+          </span>
+        </label>
       )}
       {msg && (
         <p role="status" className="text-[13px] text-ink-2">
@@ -125,6 +164,14 @@ export function LimitResets({ only, compact, className }: { only?: "codex" | "cl
             This spends one of your {codex?.ok ? codex.available : ""} free resets{soonest ? ` (the one that ends ${day(soonest.expiresAt)})` : ""} and empties Codex&apos;s usage limit now. It can&apos;t be undone. It costs nothing. Steps waiting on Codex start right after.
           </p>
         }
+        confirmLabel="Use reset"
+      />
+      <ConfirmDialog
+        open={askClaude}
+        onCancel={() => setAskClaude(false)}
+        onConfirm={spendClaude}
+        title="Use one free Claude reset?"
+        body={<p className="text-[14px] text-ink-2">Nexus opens Claude Code&apos;s own reset screen and presses Yes. If Claude has no reset on offer, or you aren&apos;t at a limit, nothing is used. A used reset can&apos;t be undone. It costs nothing.</p>}
         confirmLabel="Use reset"
       />
     </div>

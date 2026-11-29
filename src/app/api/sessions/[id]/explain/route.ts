@@ -6,7 +6,7 @@ import { saveHelp } from "@/runtime/help";
 import { getSession } from "@/runtime/sessions";
 import { diff } from "@/runtime/workspace";
 
-const schema = z.object({ reader: z.enum(["beginner", "teammate", "designer"]), engine: z.enum(["backboard", "local"]) });
+const schema = z.object({ reader: z.enum(["beginner", "teammate", "designer"]), engine: z.enum(["auto", "backboard", "local"]).default("auto") });
 
 export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[id]/explain">) {
   const { id } = await ctx.params;

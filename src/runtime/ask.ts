@@ -2,16 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { bestModel } from "@/lib/model-pick";
 import { canLaunch, detectAll } from "./agents/registry";
-import { localJson, localModels, pickLight } from "./intake";
 import { newId } from "./ids";
 import { describe, limitsFor } from "./limits";
 import { nexusHome } from "./paths";
 import type { AgentStatus, SessionRole } from "@/lib/types";
 
 /**
- * "Ask the agents": one request plus optional images. The light local model reads the request and
- * picks which ready agent should do it and how big the job is; Nexus turns that into a model with
- * the same rules as everywhere else. Without Ollama, plain rules pick instead, and the result says so.
+ * "Ask the agents": one request plus optional images. Plain rules pick the first ready agent with
+ * room in its limits and size the model from the request. No model call, so it answers at once.
  */
 
 export type Pick = { agentId: string; agentName: string; model: string | null; role: SessionRole; why: string; by: "ollama" | "rules" };
@@ -34,12 +32,6 @@ export function saveImages(images: string[]): string[] {
     return file;
   });
 }
-
-const SCHEMA = {
-  type: "object",
-  properties: { agent: { type: "string" }, size: { type: "string", enum: ["small", "large"] }, why: { type: "string" } },
-  required: ["agent", "size", "why"],
-};
 
 function fitsRequest(a: AgentStatus, hasImages: boolean) {
   if (!canLaunch(a) || !a.nexusCapabilities.includes("edits-project")) return false;
@@ -68,23 +60,8 @@ export async function pickAgent(request: string, hasImages: boolean, set: { clau
     const warn = lim && lim.level !== "ok" ? ` ${describe(lim)}` : "";
     return { agentId: a.id, agentName: a.displayName, model, role: "solo", why: `${why}${warn}`, by };
   };
-  const models = await localModels();
-  const light = models?.length ? pickLight(models) : null;
-  if (light && ready.length) {
-    try {
-      const list = ready.map((a) => `- ${a.id}: ${a.displayName}${a.kind === "local-runtime" ? " (local model on this laptop, slower and weaker, free)" : " (account agent, strong at real code)"}`).join("\n");
-      const out = await localJson<{ agent: string; size: "small" | "large"; why: string }>(
-        light,
-        "You route a coding request to one agent. Pick an id from the list only. size is large for multi-file features, new screens, refactors or anything with images; small for copy, styling tweaks or one-file fixes. why is one short sentence for the user.",
-        `Agents:\n${list}\n\nRequest${hasImages ? " (with screenshots attached)" : ""}:\n${request.slice(0, 4000)}`,
-        SCHEMA,
-        30_000,
-      );
-      const a = ready.find((x) => x.id === out.agent);
-      if (a) return result(a, out.size === "large" ? "large" : "small", out.why.slice(0, 240), "ollama");
-    } catch {}
-  }
+  // Rules only: instant. A model call here made every message wait several seconds.
   const a = ready.find((x) => x.kind !== "local-runtime") ?? ready[0];
   const large = hasImages || request.length > 400 || /\b(feature|screen|page|refactor|build|app)\b/i.test(request);
-  return result(a, large ? "large" : "small", light ? "The local model didn't answer, so Nexus used its rules: the first signed-in account agent." : "Ollama isn't running, so Nexus used its rules: the first signed-in account agent.", "rules");
+  return result(a, large ? "large" : "small", `${a.displayName} is the first signed-in agent with room in its limits${large ? ", on its strongest model for a bigger job" : ""}.`, "rules");
 }

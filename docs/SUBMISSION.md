@@ -20,6 +20,14 @@ Nexus helps students support each other while they build with AI. One file lets 
 
 Nexus runs the coding agents on your computer and puts people back in the loop. It checks the agent's claims, explains the change at your level, and asks if you could explain it. Then Ask a friend makes one file anyone can open, even on a phone. They write notes and praise, and send a reply. You decide which parts the agent acts on.
 
+## What changed after real feedback
+
+Two software engineers tried it and said it helped, but they wouldn't use it because: it didn't use Claude or ChatGPT free resets by itself, messages to agents were slow and it needed a local model, and they couldn't use it away from the desk. We shipped all three:
+
+- **Free resets, automatically** (opt-in): Nexus spends one free Claude reset (through Claude Code's own reset screen) or Codex reset (through the Codex app server) when a step hits a limit, at most once per agent every 15 minutes.
+- **Fast, no local model**: messages reach a working Claude Code agent mid-run in about a second with no restart; explanations use the hackathon's Backboard credits, else Claude Haiku through your own sign-in (about 2 seconds).
+- **Nexus for iPhone**: pair by QR code, then watch runs, message agents, review and apply changes from anywhere (Wi-Fi or Tailscale). Requests are HMAC-signed and bodies AES-GCM encrypted.
+
 ## How it meets the criteria
 
 | Criterion | Where to look |
@@ -28,16 +36,16 @@ Nexus runs the coding agents on your computer and puts people back in the loop. 
 | Learning | Understand step: plain explanation, terms, three questions. **YOU:** what you learned |
 | Design | One flow: Understand, Ask, Replies. The friend needs no account or install |
 | Creativity | AI review usually adds another bot. Nexus makes it easy to bring in a person |
-| Functionality | Working app, automated tests, and `docs/sample-help-file.html` |
+| Functionality | Web, native Mac and iPhone apps on one engine; 119 automated tests; `docs/sample-help-file.html` |
 | Impact | Help can come from anyone with a browser. **YOU:** have two people try it and describe what happened |
 
 ## Tools and credits
 
-Next.js, React, Tailwind CSS, Zod, lucide-react, react-markdown, Vitest, SQLite; Claude Code, Codex CLI and Ollama (llama3.2:3b) as agents and models; Skills CLI and skills.sh; public npm and GitHub APIs; the Backboard API (optional; off without a key). <!-- Internal: list Backboard only if it ran live. --> Home sky adapted from mosaic-prompt-template by Kedhareswer Naidu (MIT).
+Next.js, React, Tailwind CSS, SwiftUI, CryptoKit, AVFoundation, qrcode, Tailscale (optional), GitHub Actions, Zod, lucide-react, react-markdown, Vitest, SQLite; Claude Code, Codex CLI and Ollama (llama3.2:3b) as agents and models; Skills CLI and skills.sh; public npm and GitHub APIs; the Backboard API (optional; off without a key). <!-- Internal: list Backboard only if it ran live. --> Home sky adapted from mosaic-prompt-template by Kedhareswer Naidu (MIT).
 
 ## AI-use disclosure
 
-Claude Code wrote much of the code, tests and documentation, including this draft, under the team's direction. Inside the app, Claude Code and Codex edit code, and Ollama or Backboard writes explanations. **YOU:** say which decisions were yours and any other AI you used.
+Claude Code wrote much of the code, tests and documentation, including this draft, under the team's direction. Inside the app, Claude Code and Codex edit code, and Backboard, Claude Haiku, Codex or Ollama write explanations. **YOU:** say which decisions were yours and any other AI you used.
 
 ## Work from before the hackathon
 
@@ -57,4 +65,5 @@ Code: https://github.com/Domer8090/nexus. **YOU:** add the 1 to 2 minute video.
 2. 0:20 Explain the change for someone new to code. Answer one question.
 3. 0:40 Save the help file. A friend opens it in Safari on a real phone and writes a note.
 4. 1:05 Paste the reply, edit it, send it to the agent.
-5. 1:20 Who it is for, and what you learned.
+5. 1:15 On the iPhone: message the agent mid-run, then review and apply.
+6. 1:25 Who it is for, and what you learned.

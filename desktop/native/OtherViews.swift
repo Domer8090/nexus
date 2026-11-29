@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import SwiftUI
 import WebKit
 
@@ -59,7 +60,7 @@ struct ResetsResp: Decodable {
     let usedPercent: Double?
     let error: String?
   }
-  struct Claude: Decodable { let url: String }
+  struct Claude: Decodable { let url: String; let canUse: Bool? }
   let codex: Codex
   let claude: Claude
 }
@@ -72,6 +73,9 @@ struct SettingsView: View {
   @State private var msg: String?
   @State private var confirm = false
   @State private var openedClaude = false
+  @State private var autoResets = false
+  @State private var loaded = false
+  @State private var confirmClaude = false
 
   var body: some View {
     Form {
@@ -96,7 +100,8 @@ struct SettingsView: View {
         }
         LabeledContent("Claude") {
           HStack {
-            Text(openedClaude ? "Press Reset for free there, then continue." : "Resets are used on your Claude usage page.").foregroundStyle(.secondary)
+            Text(openedClaude ? "Press Reset for free there, then continue." : resets?.claude.canUse == true ? "Nexus can use one through Claude Code." : "Resets are used on your Claude usage page.").foregroundStyle(.secondary)
+            if resets?.claude.canUse == true && !openedClaude { Button("Use a Reset…") { confirmClaude = true } }
             if openedClaude {
               Button("I Reset It, Continue") { Task { await claudeContinue() } }
             } else {
@@ -107,11 +112,19 @@ struct SettingsView: View {
             }
           }
         }
+        Toggle("Use free resets automatically", isOn: $autoResets).onChange(of: autoResets) { if loaded { save(["autoResets": autoResets]) } }
         if let msg { Text(msg).foregroundStyle(.secondary) }
       } header: {
         Text("Usage limit resets")
       } footer: {
-        Text("Plans can include free resets that empty a usage limit early. Nexus never buys usage and never spends a reset without asking.")
+        Text("Plans can include free resets that empty a usage limit early. With the switch on, a step that hits a limit uses one and keeps going, at most once per agent every 15 minutes. Off, Nexus asks first. It never buys usage.")
+      }
+      Section {
+        PhonePairing()
+      } header: {
+        Text("Nexus for iPhone")
+      } footer: {
+        Text("Watch runs, message agents, review and apply changes from your phone. Same Wi-Fi works as is; away from home, install Tailscale on both.")
       }
       Section("Data") {
         LabeledContent("Stored in", value: "~/.nexus")
@@ -123,7 +136,14 @@ struct SettingsView: View {
     .task {
       concurrency = Double(store.settings?.concurrency ?? 2)
       keepAwake = store.settings?.keepAwake ?? true
+      autoResets = store.settings?.autoResets ?? false
       resets = try? await API.get("/api/limits/reset", as: ResetsResp.self)
+      loaded = true
+    }
+    .confirmationDialog("Use one free Claude reset?", isPresented: $confirmClaude) {
+      Button("Use Reset") { Task { await claudeUse() } }
+    } message: {
+      Text("Nexus opens Claude Code's own reset screen and presses Yes. If Claude has no reset on offer, or you aren't at a limit, nothing is used. It can't be undone. It costs nothing.")
     }
     .confirmationDialog("Use one free Codex reset?", isPresented: $confirm) {
       Button("Use Reset") { Task { await spend() } }
@@ -153,12 +173,92 @@ struct SettingsView: View {
     } catch { msg = error.localizedDescription }
   }
 
+  private func claudeUse() async {
+    msg = "Opening Claude Code's reset screen…"
+    do {
+      let r = try await API.send("/api/limits/reset", ["agent": "claude-code", "use": true], timeout: 90)
+      let n = r["started"] as? Int ?? 0
+      msg = (r["text"] as? String ?? "Done.") + (n > 0 ? " \(n) waiting step\(n == 1 ? "" : "s") started." : "")
+    } catch { msg = error.localizedDescription }
+  }
+
   private func claudeContinue() async {
     do {
       let r = try await API.send("/api/limits/reset", ["agent": "claude-code"])
       let n = r["started"] as? Int ?? 0
       msg = n > 0 ? "\(n) waiting Claude step\(n == 1 ? "" : "s") started." : "No Claude steps were waiting."
     } catch { msg = error.localizedDescription }
+  }
+}
+
+// MARK: Phone
+
+struct PhonesResp: Decodable {
+  struct Phone: Decodable, Identifiable { let id: String; let name: String; let lastSeen: String? }
+  struct Gateway: Decodable { let error: String? }
+  struct Tailscale: Decodable { let installed: Bool; let ip: String? }
+  let phones: [Phone]
+  let gateway: Gateway
+  let tailscale: Tailscale
+}
+struct PairResp: Decodable { let link: String }
+
+/// Pairs an iPhone: a QR code (drawn here with Core Image) holds a fresh key for that phone.
+struct PhonePairing: View {
+  @State private var data: PhonesResp?
+  @State private var link: String?
+  @State private var error: String?
+
+  var body: some View {
+    ForEach(data?.phones ?? []) { p in
+      LabeledContent(p.name) {
+        HStack {
+          Text(p.lastSeen.map { "Last seen \(relative($0))" } ?? "Not connected yet").foregroundStyle(.secondary)
+          Button("Remove") { Task { try? await API.send("/api/phone", ["action": "unpair", "id": p.id]); await load() } }
+        }
+      }
+    }
+    HStack {
+      Button("Pair a Phone…") { Task { await pair() } }
+      if let e = error ?? data?.gateway.error { Text(e).foregroundStyle(.red).font(.callout) }
+    }
+    .task { await load() }
+    .sheet(isPresented: Binding(get: { link != nil }, set: { if !$0 { link = nil; Task { await load() } } })) {
+      VStack(spacing: 16) {
+        Text("Scan with Nexus on your iPhone").font(.title2.bold())
+        if let l = link, let img = qr(l) {
+          Image(nsImage: img).interpolation(.none).resizable().frame(width: 240, height: 240).padding(12).background(.white, in: RoundedRectangle(cornerRadius: 12))
+        }
+        Text("Open Nexus on your iPhone and tap Scan. The code holds a secret key for this phone only, so don't share a photo of it.").multilineTextAlignment(.center).foregroundStyle(.secondary).frame(width: 320)
+        HStack {
+          Button("Copy Link (Simulator)") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(link ?? "", forType: .string) }
+          Spacer()
+          Button("Done") { link = nil }.keyboardShortcut(.defaultAction)
+        }
+        .frame(width: 320)
+      }
+      .padding(28)
+    }
+  }
+
+  private func load() async { data = try? await API.get("/api/phone", as: PhonesResp.self) }
+
+  private func pair() async {
+    error = nil
+    do {
+      link = try await API.post("/api/phone", ["action": "pair", "name": "iPhone"], as: PairResp.self).link
+    } catch { self.error = error.localizedDescription }
+  }
+
+  private func qr(_ s: String) -> NSImage? {
+    guard let f = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+    f.setValue(Data(s.utf8), forKey: "inputMessage")
+    f.setValue("M", forKey: "inputCorrectionLevel")
+    guard let out = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)) else { return nil }
+    let rep = NSCIImageRep(ciImage: out)
+    let img = NSImage(size: rep.size)
+    img.addRepresentation(rep)
+    return img
   }
 }
 

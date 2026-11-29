@@ -9,7 +9,7 @@ import { api, timeAgo, useApi } from "@/lib/client";
 import { READERS, type Explanation, type HelpReply, type HelpState, type Reader } from "@/lib/proof-types";
 import type { Session } from "@/lib/types";
 
-type HelpResp = { help: HelpState | null; engines: { backboard: boolean; local: boolean } };
+type HelpResp = { help: HelpState | null; engines: { backboard: boolean; local: boolean; auto: boolean; first: string | null } };
 const VERDICT: Record<HelpReply["verdict"], string> = { good: "Looks good", changes: "Would change something", question: "Has a question" };
 
 /** Turns a friend's reply into a revision request. The person edits it before any agent sees it. */
@@ -35,11 +35,13 @@ function Explained({ x }: { x: Explanation }) {
   );
 }
 
+const QUICK_NAME: Record<string, string> = { backboard: "Backboard (the hackathon's free credits)", "claude-code": "Claude Haiku through your Claude Code sign-in", codex: "Codex through your ChatGPT sign-in", ollama: "Ollama on this computer" };
+
 export function AskFriend({ s, open, onClose, onChanged, notify }: { s: Session; open: boolean; onClose: () => void; onChanged: () => void; notify: (m: string) => void }) {
   const { data, setData } = useApi<HelpResp>(open ? `/api/sessions/${s.id}/help` : null);
   const [tab, setTab] = useState<"understand" | "ask" | "replies">("understand");
   const [reader, setReader] = useState<Reader>("beginner");
-  const [engine, setEngine] = useState<"backboard" | "local" | "">("");
+  const [engine, setEngine] = useState<"auto" | "backboard" | "local" | "">("");
   const [ask, setAsk] = useState("");
   const [reply, setReply] = useState("");
   const [draft, setDraft] = useState<string | null>(null);
@@ -47,8 +49,8 @@ export function AskFriend({ s, open, onClose, onChanged, notify }: { s: Session;
   const [err, setErr] = useState<string | null>(null);
   const help = data?.help ?? null;
   const engines = data?.engines;
-  // Local first: the hosted model is used only when it is picked or is the only one.
-  const using = engine || (engines?.local ? "local" : engines?.backboard ? "backboard" : "");
+  // Fastest model the person already has, unless they pick one.
+  const using = engine || (engines?.auto ? "auto" : "");
   const replies = help?.replies ?? [];
 
   const go = async (f: () => Promise<void>) => {
@@ -119,19 +121,26 @@ export function AskFriend({ s, open, onClose, onChanged, notify }: { s: Session;
             <>
               <div className="flex flex-wrap items-end gap-2">
                 <div className="w-52"><Picker label="Explain it for" value={reader} onChange={(v) => setReader(v as Reader)} options={Object.entries(READERS).map(([value, label]) => ({ value, label }))} /></div>
-                {engines?.backboard && engines.local && (
-                  <div className="w-52"><Picker label="Model" value={using} onChange={(v) => setEngine(v as "backboard" | "local")} options={[{ value: "local", label: "On this computer" }, { value: "backboard", label: "Backboard" }]} /></div>
+                {(engines?.backboard || engines?.local) && (
+                  <div className="w-52">
+                    <Picker
+                      label="Model"
+                      value={using}
+                      onChange={(v) => setEngine(v as "auto" | "backboard" | "local")}
+                      options={[{ value: "auto", label: "Fastest" }, ...(engines.backboard ? [{ value: "backboard", label: "Backboard" }] : []), ...(engines.local ? [{ value: "local", label: "On this computer" }] : [])]}
+                    />
+                  </div>
                 )}
                 <Button variant="primary" disabled={busy || !using} onClick={doExplain}>
                   {busy ? <Spinner /> : <GraduationCap size={15} aria-hidden />} Explain this change
                 </Button>
               </div>
               <p className="text-[13px] text-ink-3">
-                {using === "backboard"
-                  ? "Sends the task and the diff to Backboard. Lines that look like secrets, emails and secret files are removed first."
-                  : using === "local"
-                    ? `Runs on this computer.${engines?.backboard ? "" : " For a stronger model, add BACKBOARD_API_KEY to ~/.nexus/.env (or .env.local when running from source)."}`
-                    : "Start Ollama, or add BACKBOARD_API_KEY to ~/.nexus/.env (or .env.local from source) and restart Nexus."}
+                {using === "local"
+                  ? "Runs on this computer with Ollama. Nothing leaves it."
+                  : using
+                    ? `Uses ${QUICK_NAME[(using === "backboard" ? "backboard" : engines?.first) ?? ""] ?? "your fastest model"}, in about 5 seconds. Lines that look like secrets, emails and secret files are removed first.`
+                    : "Sign in to Claude Code or Codex in Agents first. No local model is needed."}
               </p>
               {help?.explanation && <Explained x={help.explanation} />}
             </>

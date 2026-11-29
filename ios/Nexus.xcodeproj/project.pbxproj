@@ -1,0 +1,110 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+/* Begin PBXBuildFile section */
+		A1B2C3D4E5F6000000000015 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000010 /* Link.swift */; };
+		A1B2C3D4E5F6000000000016 /* PhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000011 /* PhoneApp.swift */; };
+		A1B2C3D4E5F6000000000017 /* PairView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000012 /* PairView.swift */; };
+		A1B2C3D4E5F6000000000018 /* RunsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000013 /* RunsView.swift */; };
+		A1B2C3D4E5F6000000000019 /* RunDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000014 /* RunDetail.swift */; };
+		A1B2C3D4E5F600000000001B /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000001A /* Models.swift */; };
+		A1B2C3D4E5F600000000001D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000001C /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A1B2C3D4E5F6000000000010 /* Link.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Link.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000011 /* PhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneApp.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000012 /* PairView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairView.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000013 /* RunsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunsView.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000014 /* RunDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunDetail.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F600000000001A /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Models.swift; path = ../desktop/native/Models.swift; sourceTree = SOURCE_ROOT; };
+		A1B2C3D4E5F600000000001C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A1B2C3D4E5F600000000001E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000006 /* Nexus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Nexus.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A1B2C3D4E5F6000000000009 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
+			); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A1B2C3D4E5F6000000000003 = {isa = PBXGroup; children = (
+				A1B2C3D4E5F6000000000004 /* Nexus */,
+				A1B2C3D4E5F6000000000005 /* Products */,
+			); sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000004 /* Nexus */ = {isa = PBXGroup; children = (
+				A1B2C3D4E5F6000000000010 /* Link.swift */,
+				A1B2C3D4E5F6000000000011 /* PhoneApp.swift */,
+				A1B2C3D4E5F6000000000012 /* PairView.swift */,
+				A1B2C3D4E5F6000000000013 /* RunsView.swift */,
+				A1B2C3D4E5F6000000000014 /* RunDetail.swift */,
+				A1B2C3D4E5F600000000001A /* Models.swift */,
+				A1B2C3D4E5F600000000001C /* Assets.xcassets */,
+				A1B2C3D4E5F600000000001E /* Info.plist */,
+			); path = Nexus; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000005 /* Products */ = {isa = PBXGroup; children = (
+				A1B2C3D4E5F6000000000006 /* Nexus.app */,
+			); name = Products; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A1B2C3D4E5F6000000000002 /* Nexus */ = {isa = PBXNativeTarget; buildConfigurationList = A1B2C3D4E5F600000000000B; buildPhases = (
+				A1B2C3D4E5F6000000000007 /* Sources */,
+				A1B2C3D4E5F6000000000009 /* Frameworks */,
+				A1B2C3D4E5F6000000000008 /* Resources */,
+			); buildRules = (
+			); dependencies = (
+			); name = Nexus; productName = Nexus; productReference = A1B2C3D4E5F6000000000006 /* Nexus.app */; productType = "com.apple.product-type.application"; };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A1B2C3D4E5F6000000000001 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; }; buildConfigurationList = A1B2C3D4E5F600000000000A; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (
+				en,
+				Base,
+			); mainGroup = A1B2C3D4E5F6000000000003; productRefGroup = A1B2C3D4E5F6000000000005 /* Products */; projectDirPath = ""; projectRoot = ""; targets = (
+				A1B2C3D4E5F6000000000002 /* Nexus */,
+			); };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A1B2C3D4E5F6000000000008 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				A1B2C3D4E5F600000000001D /* Assets.xcassets in Resources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A1B2C3D4E5F6000000000007 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				A1B2C3D4E5F6000000000015 /* Link.swift in Sources */,
+				A1B2C3D4E5F6000000000016 /* PhoneApp.swift in Sources */,
+				A1B2C3D4E5F6000000000017 /* PairView.swift in Sources */,
+				A1B2C3D4E5F6000000000018 /* RunsView.swift in Sources */,
+				A1B2C3D4E5F6000000000019 /* RunDetail.swift in Sources */,
+				A1B2C3D4E5F600000000001B /* Models.swift in Sources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A1B2C3D4E5F600000000000C /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; ENABLE_USER_SCRIPT_SANDBOXING = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; MTL_ENABLE_DEBUG_INFO = NO; DEBUG_INFORMATION_FORMAT = dwarf; ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; GCC_OPTIMIZATION_LEVEL = 0; }; name = Debug; };
+		A1B2C3D4E5F600000000000D /* Release */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; ENABLE_USER_SCRIPT_SANDBOXING = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; MTL_ENABLE_DEBUG_INFO = NO; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; SWIFT_COMPILATION_MODE = wholemodule; VALIDATE_PRODUCT = YES; }; name = Release; };
+		A1B2C3D4E5F600000000000E /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-"; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 1.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Nexus/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = Nexus; INFOPLIST_KEY_NSCameraUsageDescription = "Nexus uses the camera only to scan the pairing code on your Mac."; INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Nexus talks to Nexus on your Mac over your Wi-Fi."; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; PRODUCT_BUNDLE_IDENTIFIER = dev.nexus.phone; PRODUCT_NAME = Nexus; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_EMIT_LOC_STRINGS = NO; }; name = Debug; };
+		A1B2C3D4E5F600000000000F /* Release */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-"; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 1.0; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Nexus/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = Nexus; INFOPLIST_KEY_NSCameraUsageDescription = "Nexus uses the camera only to scan the pairing code on your Mac."; INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Nexus talks to Nexus on your Mac over your Wi-Fi."; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; PRODUCT_BUNDLE_IDENTIFIER = dev.nexus.phone; PRODUCT_NAME = Nexus; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_EMIT_LOC_STRINGS = NO; }; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A1B2C3D4E5F600000000000A = {isa = XCConfigurationList; buildConfigurations = (
+				A1B2C3D4E5F600000000000C /* Debug */,
+				A1B2C3D4E5F600000000000D /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A1B2C3D4E5F600000000000B = {isa = XCConfigurationList; buildConfigurations = (
+				A1B2C3D4E5F600000000000E /* Debug */,
+				A1B2C3D4E5F600000000000F /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = A1B2C3D4E5F6000000000001 /* Project object */;
+}

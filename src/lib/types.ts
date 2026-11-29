@@ -355,7 +355,13 @@ export type Settings = {
   /** Modes whose spotlight tour has been shown. */
   toured: UiMode[];
   hackathon: Hackathon | null;
+  /** Spend a free usage-limit reset (Claude, Codex) by itself when a step hits a limit. Off until turned on. */
+  autoResets: boolean;
+  /** Phones paired to this Mac (Nexus for iPhone). Only a hash of each token is kept. */
+  phones: PairedPhone[];
 };
+
+export type PairedPhone = { id: string; name: string; tokenHash: string; pairedAt: string; lastSeen: string | null };
 
 export const DEFAULT_SETTINGS: Settings = {
   concurrency: 2,
@@ -374,4 +380,6 @@ export const DEFAULT_SETTINGS: Settings = {
   profile: null,
   toured: [],
   hackathon: null,
+  autoResets: false,
+  phones: [],
 };

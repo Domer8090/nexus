@@ -19,9 +19,15 @@ import { CONCISE_INSTRUCTIONS } from "./types";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 
-export function buildArgs(input: LaunchInput): string[] {
+export const firstMessage = (input: LaunchInput) => input.brief + (input.context ? `\n\n---\nContext:\n${input.context}` : "");
+
+/**
+ * `live`: the brief and later messages go in on stdin as stream-json, so the person can talk to the
+ * agent while it works with no restart. Without it the brief is the -p argument (for previews).
+ */
+export function buildArgs(input: LaunchInput, live = false): string[] {
   const p = input.permissions;
-  const args = ["-p", input.brief + (input.context ? `\n\n---\nContext:\n${input.context}` : "")];
+  const args = live ? ["-p", "--input-format", "stream-json"] : ["-p", firstMessage(input)];
   args.push("--output-format", "stream-json", "--verbose", "--include-partial-messages");
   args.push("--permission-mode", p.editFiles ? "acceptEdits" : "plan");
   args.push("--permission-prompts", "none");
@@ -129,9 +135,9 @@ export const claudeAdapter: AgentAdapter = {
   },
 
   launch(input, sink) {
-    const args = buildArgs(input);
-    sink.setCommand(["claude", ...args.map((a, i) => (args[i - 1] === "-p" || args[i - 1] === "--append-system-prompt" ? short(a, 80) : a))].map(redact));
-    sink.emit("system", `Started: ${commandPreview("claude", args.map((a, i) => (args[i - 1] === "-p" || args[i - 1] === "--append-system-prompt" ? "<brief>" : a)))}`);
+    const args = buildArgs(input, true);
+    sink.setCommand(["claude", ...args.map((a, i) => ((args[i - 1] === "-p" && !a.startsWith("--")) || args[i - 1] === "--append-system-prompt" ? short(a, 80) : a))].map(redact));
+    sink.emit("system", `Started: ${commandPreview("claude", args.map((a, i) => ((args[i - 1] === "-p" && !a.startsWith("--")) || args[i - 1] === "--append-system-prompt" ? "<brief>" : a)))}`);
     if (input.lean)
       sink.emit(
         "system",
@@ -139,7 +145,24 @@ export const claudeAdapter: AgentAdapter = {
           ? "Lean context: started without your MCP servers. Your plugins and skills stay on because this step uses skills."
           : "Lean context: started without your MCP servers, plugins and skills, which saves tokens on every call. Turn it off in Settings if a step needs them.",
       );
-    const child = spawnLong("claude", args, input.cwd);
+    const child = spawnLong("claude", args, input.cwd, { stdin: true });
+    // One result event comes back per message. Stdin closes once every message has its answer,
+    // which lets Claude Code finish.
+    let sent = 0;
+    const total = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+    // Messages given mid-run that Claude Code hasn't answered yet; told to Nexus if it exits first.
+    const pending: string[] = [];
+    let answered = 0;
+    let open = true;
+    child.stdin!.on("error", () => (open = false));
+    const write = (text: string) => {
+      if (!open || !child.stdin!.writable) return false;
+      child.stdin!.write(JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text }] } }) + "\n");
+      sent++;
+      return true;
+    };
+    write(firstMessage(input));
+    pending.length = 0;
     let textBuf = "";
     let flushTimer: NodeJS.Timeout | null = null;
     const flush = () => {
@@ -223,11 +246,16 @@ export const claudeAdapter: AgentAdapter = {
         const u = (o.usage ?? {}) as { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
         const mu = Object.values((o.modelUsage ?? {}) as Record<string, { contextWindow?: number }>)[0];
         const model = Object.keys((o.modelUsage ?? {}) as object)[0];
+        // One result per message: add them up so the counts cover the whole run.
+        total.input += u.input_tokens ?? 0;
+        total.output += u.output_tokens ?? 0;
+        total.cacheRead += u.cache_read_input_tokens ?? 0;
+        total.cacheWrite += u.cache_creation_input_tokens ?? 0;
         sink.setUsage({
-          inputTokens: u.input_tokens,
-          outputTokens: u.output_tokens,
-          cacheReadTokens: u.cache_read_input_tokens,
-          cacheWriteTokens: u.cache_creation_input_tokens,
+          inputTokens: total.input,
+          outputTokens: total.output,
+          cacheReadTokens: total.cacheRead,
+          cacheWriteTokens: total.cacheWrite,
           contextWindow: mu?.contextWindow,
           model,
           durationMs: typeof o.duration_ms === "number" ? o.duration_ms : undefined,
@@ -237,6 +265,12 @@ export const claudeAdapter: AgentAdapter = {
         if (typeof o.result === "string") sink.setSummary(o.result);
         if (o.is_error || (typeof o.subtype === "string" && o.subtype !== "success")) {
           resultError = typeof o.result === "string" && o.result ? short(o.result, 400) : `Claude Code ended with ${o.subtype}`;
+        } else resultError = undefined;
+        answered++;
+        if (answered > 1) pending.shift();
+        if (answered >= sent && open) {
+          open = false;
+          child.stdin!.end();
         }
         const denials = (o.permission_denials as unknown[] | undefined)?.length ?? 0;
         if (denials) sink.emit("status", `${denials} action${denials === 1 ? " was" : "s were"} blocked by the session's permissions.`);
@@ -263,6 +297,12 @@ export const claudeAdapter: AgentAdapter = {
     return {
       pid: child.pid,
       done,
+      send: (text) => {
+        if (cancelled || !write(text)) return false;
+        pending.push(text);
+        return true;
+      },
+      unanswered: () => [...pending],
       cancel() {
         cancelled = true;
         killTree(child, "SIGTERM");
