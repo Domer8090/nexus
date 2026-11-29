@@ -104,11 +104,11 @@ function Stepper({ view, reach, done, onGo }: { view: View; reach: Record<View, 
                 aria-current={cur ? "step" : undefined}
                 onClick={() => onGo(st.id)}
                 className={cx(
-                  "btn-step flex w-full items-center gap-2 rounded-[var(--radius-control)] px-2.5 py-2 text-left font-mono text-[12px] max-sm:min-h-11 sm:px-3",
-                  cur ? "bg-white text-black" : reach[st.id] ? "text-white/80 hover:bg-white/10" : "cursor-not-allowed text-white/30",
+                  "btn-step flex w-full items-center gap-2 rounded-[var(--radius-control)] px-2.5 py-2 text-left text-[13px] max-sm:min-h-11 sm:px-3",
+                  cur ? "bg-accent-soft text-white shadow-[inset_0_-2px_0_var(--accent)]" : reach[st.id] ? "text-white/80 hover:bg-white/10" : "cursor-not-allowed text-white/30",
                 )}
               >
-                <span className={cx("grid size-5 shrink-0 place-items-center rounded-[var(--radius-chip)] border text-[11px]", cur ? "border-black/30" : done[st.id] ? "border-ok text-ok" : "border-current")}>
+                <span className={cx("grid size-5 shrink-0 place-items-center rounded-[var(--radius-chip)] border text-[13px]", cur ? "border-black/30" : done[st.id] ? "border-ok text-ok" : "border-current")}>
                   {done[st.id] && !cur ? <Check size={11} aria-hidden /> : i + 1}
                 </span>
                 <span className="truncate">{st.label}</span>
@@ -156,10 +156,10 @@ function QuestionStep({ q, value, onChange, onPicked }: { q: IntakeQuestion; val
                 onClick={() => toggle(o)}
                 className={cx(
                   "btn-step flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] border px-3 py-2 text-left text-[14px] transition-colors",
-                  on ? "border-ink bg-ink text-canvas" : "border-line text-ink hover:border-line-strong hover:bg-surface-2",
+                  on ? "border-accent bg-accent-soft text-ink" : "border-line text-ink hover:border-line-strong hover:bg-surface-2",
                 )}
               >
-                <span className={cx("grid size-5 shrink-0 place-items-center border", q.multi ? "rounded-[3px]" : "rounded-full", on ? "border-canvas" : "border-line-strong")}>{on && <Check size={12} aria-hidden />}</span>
+                <span className={cx("grid size-5 shrink-0 place-items-center border", q.multi ? "rounded-[3px]" : "rounded-full", on ? "border-accent" : "border-line-strong")}>{on && <Check size={12} aria-hidden />}</span>
                 {o}
               </button>
             );
@@ -267,7 +267,7 @@ function LocalModelBanner({ local, onPulled }: { local: Local; onPulled: () => v
     }
   };
   return (
-    <div className="mb-3 rounded-[var(--radius-control)] border border-warn/30 bg-warn-soft p-3 text-[12.5px] text-ink">
+    <div className="mb-3 rounded-[var(--radius-control)] border border-warn/30 bg-warn-soft p-3 text-[13px] text-ink">
       {local.ollama === "not-installed" && <p>A light local model makes these questions and your prompt smarter, privately. Install Ollama from ollama.com, then come back. Until then Nexus uses its on-device classifier.</p>}
       {local.ollama === "not-running" && <p>Ollama is installed but not running. Open the Ollama app to add a local model. Until then Nexus uses its on-device classifier.</p>}
       {local.ollama === "running" && (
@@ -737,7 +737,7 @@ export function PlaygroundView() {
         <section aria-label="Questions" className="panel flex min-h-[calc(100svh-13rem)] flex-col p-5">
           <h2 className="mb-4 flex items-center gap-2 text-[16px] text-ink">
             <HelpCircle size={18} aria-hidden /> Nexus has a few questions
-            {modelQs === "loading" && <span className="ml-auto text-[12px] text-ink-3">Thinking of more…</span>}
+            {modelQs === "loading" && <span className="ml-auto text-[13px] text-ink-3">Thinking of more…</span>}
           </h2>
           <LocalModelBanner local={intake.local} onPulled={() => analyze(goal)} />
           {questions.length > 0 && (
@@ -745,7 +745,7 @@ export function PlaygroundView() {
               <ol className="flex flex-1 gap-1" aria-hidden>
                 {questions.map((q, i) => (
                   <li key={q.id} className="flex-1">
-                    <button type="button" tabIndex={-1} onClick={() => setQPage(i)} className={cx("block h-1 w-full rounded-full", i === Math.min(qPage, questions.length - 1) ? "bg-ink" : answers[q.id]?.trim() ? "bg-ink-3" : "bg-line")} />
+                    <button type="button" tabIndex={-1} onClick={() => setQPage(i)} className={cx("block h-1 w-full rounded-full", i === Math.min(qPage, questions.length - 1) ? "bg-accent" : answers[q.id]?.trim() ? "bg-ink-3" : "bg-line")} />
                   </li>
                 ))}
               </ol>
@@ -890,7 +890,7 @@ export function PlaygroundView() {
                 aria-checked={preset === w.id}
                 onClick={() => setPreset(w.id)}
                 title={w.body}
-                className={cx("btn-step rounded-[var(--radius-control)] border px-4 py-2.5 text-[15px] font-medium", preset === w.id ? "border-ink bg-ink text-canvas" : "border-line text-ink-2 hover:border-line-strong hover:text-ink")}
+                className={cx("btn-step rounded-[var(--radius-control)] border px-4 py-2.5 text-[15px] font-medium", preset === w.id ? "border-accent bg-accent-soft text-ink" : "border-line text-ink-2 hover:border-line-strong hover:text-ink")}
               >
                 {w.label}
               </button>

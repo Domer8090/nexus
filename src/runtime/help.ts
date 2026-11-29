@@ -56,7 +56,7 @@ export type PacketData = { id: string; project: string; task: string; ask: strin
 /** JSON that is safe inside a <script> tag. */
 export const scriptJson = (v: unknown) => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
-/** The page builds everything with textContent, and its CSP allows no network at all. */
+/** Everything is static, escaped HTML, so the page reads fine where scripts are blocked (phone previews, mail). The script only builds the reply. Its CSP allows no network at all. */
 export function buildPacket(d: PacketData): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -69,31 +69,57 @@ details{border:1px solid var(--line);margin:8px 0}summary{padding:12px;cursor:po
 pre{overflow:auto;max-height:420px;background:var(--soft);padding:10px;font:12.5px/1.5 ui-monospace,monospace;margin:0 0 10px}.a{color:var(--add)}.d{color:var(--del)}
 label{display:block;font-weight:600;margin-top:12px}input,textarea,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--dim);padding:10px;width:100%;min-height:44px;border-radius:3px}textarea{min-height:84px;resize:vertical}
 button{width:auto;background:var(--ink);color:var(--bg);border-color:var(--ink);padding:10px 18px;cursor:pointer;margin:14px 8px 0 0}button.two{background:none;color:var(--ink)}:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-</style></head><body><main id="m"></main><script>
-"use strict";const D=${scriptJson(d)};
-const m=document.getElementById("m");
-const el=(t,o,p)=>{const e=document.createElement(t);Object.assign(e,o||{});(p||m).append(e);return e};
-el("h1",{textContent:"Can you look at this change?"});
-el("p",{className:"dim",textContent:"Someone made this change in "+D.project+" with a coding agent and would like a person's opinion. You don't need an account, an app or the code. Nothing you type leaves this page until you send it yourself."});
-el("p",{className:"ask",textContent:D.ask});
-el("h2",{textContent:"What changed"});
-if(D.explanation){const x=D.explanation;el("p",{textContent:x.summary});const ol=el("ol");x.how.forEach(h=>el("li",{textContent:h},ol));
-if(x.terms.length){const t=el("details");el("summary",{textContent:"Words that may be new"},t);const i=el("div",{className:"in"},t);x.terms.forEach(v=>{const p=el("p",{},i);el("strong",{textContent:v.term+": "},p);p.append(v.meaning)})}
-el("p",{className:"dim",textContent:"Explained by "+x.engine+". It can be wrong; the changes below are the source."})}
-else el("p",{textContent:"The request was: "+D.task});
-if(D.proof.items.length){el("h2",{textContent:"Nexus noticed"});const u=el("ul");D.proof.items.slice(0,12).forEach(i=>el("li",{textContent:i.text+(i.file?" ("+i.file+(i.line?", line "+i.line:"")+")":"")},u))}
-el("h2",{textContent:D.files.length+(D.files.length===1?" file":" files")+" to look at"});
-const notes=[];D.files.forEach((f,n)=>{const d=el("details",{open:n===0});el("summary",{textContent:f.path+"  (+"+f.additions+" -"+f.deletions+")"},d);const i=el("div",{className:"in"},d);const pre=el("pre",{tabIndex:0},i);
-let go=false;f.patch.split("\\n").forEach(l=>{if(l.startsWith("@@"))go=true;if(!go&&/^(diff|index|---|\\+\\+\\+|new file|deleted file)/.test(l))return;el("span",{className:l[0]==="+"?"a":l[0]==="-"?"d":"",textContent:l+"\\n"},pre)});
-const id="n"+n;el("label",{htmlFor:id,textContent:"Your note on this file (optional)"},i);const t=el("textarea",{id,maxLength:1000},i);notes.push([f.path,t])});
-el("h2",{textContent:"Your reply"});
-el("label",{htmlFor:"from",textContent:"First name or nickname"});const from=el("input",{id:"from",maxLength:40,autocomplete:"off"});
-el("label",{htmlFor:"v",textContent:"What do you think?"});const v=el("select",{id:"v"});[["good","Looks good to me"],["changes","I'd change something"],["question","I have a question"]].forEach(o=>el("option",{value:o[0],textContent:o[1]},v));
-el("label",{htmlFor:"o",textContent:"Anything else, including what they did well"});const o=el("textarea",{id:"o",maxLength:2000});
+</style></head><body><main id="m">
+<h1>Can you look at this change?</h1>
+<p class="dim">Someone made this change in ${esc(d.project)} with a coding agent and would like a person's opinion. You don't need an account, an app or the code. Nothing you type leaves this page until you send it yourself.</p>
+<p class="ask">${esc(d.ask)}</p>
+<h2>What changed</h2>
+${explained(d)}
+${d.proof.items.length ? `<h2>Nexus noticed</h2><ul>${d.proof.items.slice(0, 12).map((x) => `<li>${esc(x.text + (x.file ? ` (${x.file}${x.line ? `, line ${x.line}` : ""})` : ""))}</li>`).join("")}</ul>` : ""}
+<h2>${d.files.length} ${d.files.length === 1 ? "file" : "files"} to look at</h2>
+${d.files.map((f, n) => `<details${n === 0 ? " open" : ""} data-path="${esc(f.path)}"><summary>${esc(`${f.path}  (+${f.additions} -${f.deletions})`)}</summary><div class="in"><pre tabindex="0">${patchHtml(f.patch)}</pre><label for="n${n}">Your note on this file (optional)</label><textarea id="n${n}" maxlength="1000"></textarea></div></details>`).join("\n")}
+<h2>Your reply</h2>
+<noscript><p class="ask">This preview can't send a reply. To reply, open this file in Safari or Chrome (on a phone: Share, then Open in Safari or Chrome).</p></noscript>
+<label for="from">First name or nickname</label><input id="from" maxlength="40" autocomplete="off">
+<label for="v">What do you think?</label><select id="v"><option value="good">Looks good to me</option><option value="changes">I'd change something</option><option value="question">I have a question</option></select>
+<label for="o">Anything else, including what they did well</label><textarea id="o" maxlength="2000"></textarea>
+<div id="act"></div>
+</main><script>
+"use strict";const D=${scriptJson({ id: d.id })};
+const $=i=>document.getElementById(i);const act=$("act");
+const el=(t,o,p)=>{const e=document.createElement(t);Object.assign(e,o||{});(p||act).append(e);return e};
+const from=$("from"),v=$("v"),o=$("o");const notes=[...document.querySelectorAll("details[data-path]")].map(d=>[d.dataset.path,d.querySelector("textarea")]);
 const out=()=>{if(!from.value.trim()){say("Add a name first, so they know who helped.");from.focus();return null}return JSON.stringify({format:"nexus-reply/v1",id:D.id,from:from.value.trim(),verdict:v.value,overall:o.value.trim(),notes:notes.filter(n=>n[1].value.trim()).map(n=>({file:n[0],text:n[1].value.trim()}))},null,1)};
 const copy=el("button",{textContent:"Copy reply"}),dl=el("button",{className:"two",textContent:"Save reply as a file"});const st=el("p",{className:"dim"});st.setAttribute("role","status");const say=t=>{st.textContent=t};
 const box=el("textarea",{hidden:true,readOnly:true});box.setAttribute("aria-label","Your reply to copy");
 copy.onclick=async()=>{const t=out();if(!t)return;try{await navigator.clipboard.writeText(t);say("Copied. Paste it into a message to them.")}catch{box.hidden=false;box.value=t;box.select();say("Copy the text in the box and send it to them.")}};
 dl.onclick=()=>{const t=out();if(!t)return;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"application/json"}));a.download="nexus-reply.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);say("Saved. Send nexus-reply.json to them.")};
 </script></body></html>`;
+}
+
+/** HTML-escapes text for the static page. */
+export const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+function explained(d: PacketData) {
+  const x = d.explanation;
+  if (!x) return `<p>The request was: ${esc(d.task)}</p>`;
+  return [
+    `<p>${esc(x.summary)}</p>`,
+    x.how.length ? `<ol>${x.how.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>` : "",
+    x.terms.length ? `<details><summary>Words that may be new</summary><div class="in">${x.terms.map((t) => `<p><strong>${esc(t.term)}: </strong>${esc(t.meaning)}</p>`).join("")}</div></details>` : "",
+    `<p class="dim">Explained by ${esc(x.engine)}. It can be wrong; the changes below are the source.</p>`,
+  ].join("\n");
+}
+
+/** The diff without git's header lines, added lines green and removed lines red. */
+function patchHtml(patch: string) {
+  let go = false;
+  const out: string[] = [];
+  for (const l of patch.split("\n")) {
+    if (l.startsWith("@@")) go = true;
+    if (!go && /^(diff|index|---|\+\+\+|new file|deleted file)/.test(l)) continue;
+    const cls = l[0] === "+" ? "a" : l[0] === "-" ? "d" : "";
+    out.push(cls ? `<span class="${cls}">${esc(l)}</span>` : esc(l));
+  }
+  return out.join("\n");
 }

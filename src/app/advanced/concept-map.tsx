@@ -145,7 +145,7 @@ export function ConceptMap({ projectId, agentName }: { projectId: string | null;
               const b = pos[to];
               if (!a || !b) return null;
               const on = hover === f.path || hover === to;
-              return <path key={`${f.path}>${to}`} d={curve(a, b)} fill="none" stroke={on ? "#4c8dff" : "#ffffff"} strokeOpacity={on ? 0.95 : 0.1} strokeWidth={on ? 2 : 1} />;
+              return <path key={`${f.path}>${to}`} d={curve(a, b)} fill="none" stroke={on ? "var(--accent)" : "#ffffff"} strokeOpacity={on ? 0.95 : 0.1} strokeWidth={on ? 2 : 1} />;
             }),
           )}
           {/* The recent path of agents that are working now, or the one picked below. */}
@@ -167,7 +167,7 @@ export function ConceptMap({ projectId, agentName }: { projectId: string | null;
             <section key={dir || "root"} className="rounded-2xl border border-line bg-[rgb(14_14_14/0.72)] p-4" aria-label={`Folder ${dir || "project root"}`}>
               <h3 className="mb-3 flex items-center gap-2 text-[15px] font-medium text-ink">
                 <Folder size={15} className="text-ink-3" aria-hidden /> {dir || "Project root"}
-                <span className="ml-auto font-mono text-[12px] text-ink-3">{files.length} {files.length === 1 ? "file" : "files"}</span>
+                <span className="ml-auto font-mono text-[13px] text-ink-3">{files.length} {files.length === 1 ? "file" : "files"}</span>
               </h3>
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
                 {files.map((f) => {
@@ -192,7 +192,7 @@ export function ConceptMap({ projectId, agentName }: { projectId: string | null;
                         "relative flex h-[76px] cursor-default flex-col justify-between rounded-xl border bg-[#151515] px-3 py-2.5 transition-[box-shadow,border-color,opacity] duration-500",
                         t ? "" : "border-[#262626]",
                         hover && hover !== f.path && !linked && "opacity-40",
-                        linked && "!border-[#4c8dff]",
+                        linked && "!border-accent",
                       )}
                     >
                       <span className="flex min-w-0 items-start gap-2">
@@ -201,17 +201,17 @@ export function ConceptMap({ projectId, agentName }: { projectId: string | null;
                       </span>
                       <span className="flex items-center gap-2">
                         {f.added || f.binary ? (
-                          <span className="font-mono text-[11.5px] text-ink-3">{f.added ? "new file" : "binary"}</span>
+                          <span className="font-mono text-[13px] text-ink-3">{f.added ? "new file" : "binary"}</span>
                         ) : (
                           <>
                             <span className="h-1 flex-1 overflow-hidden rounded-full bg-[#262626]">
                               <span className="block h-full rounded-full bg-[#5a5a5a]" style={{ width: `${Math.max(4, Math.round((Math.sqrt(f.lines) / Math.sqrt(maxLines)) * 100))}%` }} />
                             </span>
-                            <span className="shrink-0 font-mono text-[11.5px] text-ink-3">{f.lines}</span>
+                            <span className="shrink-0 font-mono text-[13px] text-ink-3">{f.lines}</span>
                           </>
                         )}
                         {t && (
-                          <span className="shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold" style={t.kind === "edit" ? { background: t.color, color: "#0b0b0b" } : { color: t.color, boxShadow: `inset 0 0 0 1px ${t.color}` }}>
+                          <span className="shrink-0 rounded-full px-1.5 py-px text-[13px] font-semibold" style={t.kind === "edit" ? { background: t.color, color: "#0b0b0b" } : { color: t.color, boxShadow: `inset 0 0 0 1px ${t.color}` }}>
                             {t.kind === "edit" ? "edited" : "read"}
                           </span>
                         )}
@@ -235,13 +235,13 @@ export function ConceptMap({ projectId, agentName }: { projectId: string | null;
           return (
             <div key={a.sessionId} className="map-agent pointer-events-none absolute z-10" style={{ left: p.x + p.w / 2 - 34 - n * 26, top: p.y - p.h / 2 - 15 }} title={`${agentName(a.agentId)}: ${a.title}`}>
               <span
-                className={cx("relative grid size-[30px] place-items-center rounded-full border-2 border-[#0b0b0b] text-[11px] font-bold tracking-tight text-black", running && "map-agent-live")}
+                className={cx("relative grid size-[30px] place-items-center rounded-full border-2 border-[#0b0b0b] text-[13px] font-bold tracking-tight text-black", running && "map-agent-live")}
                 style={{ background: a.color, ["--c" as string]: a.color }}
               >
                 {code(a.agentId)}
               </span>
               {tag && (
-                <span className="absolute top-1 right-9 rounded-full px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap text-black shadow-[0_6px_16px_rgb(0_0_0/0.45)]" style={{ background: a.color }}>
+                <span className="absolute top-1 right-9 rounded-full px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap text-black shadow-[0_6px_16px_rgb(0_0_0/0.45)]" style={{ background: a.color }}>
                   {agentName(a.agentId)}
                   {running ? ` ${last.kind === "edit" ? "editing" : "reading"} ${last.file.split("/").pop()}` : ""}
                 </span>
@@ -263,11 +263,11 @@ export function ConceptMap({ projectId, agentName }: { projectId: string | null;
               onClick={() => setFocus(focus === a.sessionId ? null : a.sessionId)}
               className={cx("inline-flex h-11 max-w-sm items-center gap-2.5 rounded-full border pr-4 pl-1.5 text-[14px]", focus === a.sessionId ? "border-ink bg-[#1a1a1a] text-ink" : "border-line text-ink-2 hover:text-ink")}
             >
-              <span className={cx("grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-bold text-black", LIVE.includes(a.status) && "map-agent-live")} style={{ background: a.color, ["--c" as string]: a.color }} aria-hidden>
+              <span className={cx("grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-bold text-black", LIVE.includes(a.status) && "map-agent-live")} style={{ background: a.color, ["--c" as string]: a.color }} aria-hidden>
                 {code(a.agentId)}
               </span>
               <span className="min-w-0 truncate">{a.title}</span>
-              <span className="shrink-0 font-mono text-[12px] text-ink-3">
+              <span className="shrink-0 font-mono text-[13px] text-ink-3">
                 {edits} edited, {reads} read
               </span>
             </button>

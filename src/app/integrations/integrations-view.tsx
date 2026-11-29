@@ -55,13 +55,13 @@ export function IntegrationsView() {
                 <li key={s.name} className="flex flex-wrap items-center gap-2 px-3 py-2">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium text-ink">{s.name}</span>
-                    <span className="block truncate font-mono text-[11.5px] text-ink-3">
+                    <span className="block truncate font-mono text-[13px] text-ink-3">
                       {s.transport}, {s.target}
                     </span>
                   </span>
-                  <span className="text-[11.5px] text-ink-3">{s.source}</span>
+                  <span className="text-[13px] text-ink-3">{s.source}</span>
                   <Badge tone={TONE[s.status]}>{LABEL[s.status]}</Badge>
-                  {s.status === "failed" && <span className="w-full text-[12px] text-bad">{s.statusText}</span>}
+                  {s.status === "failed" && <span className="w-full text-[13px] text-bad">{s.statusText}</span>}
                   {s.source === "Claude Code config" && /^[A-Za-z0-9_.-]+$/.test(s.name) && project && (
                     <Button size="sm" variant="ghost" aria-label={`Remove ${s.name}`} onClick={() => setRm(s)}>
                       <Trash2 size={13} />
@@ -70,35 +70,35 @@ export function IntegrationsView() {
                 </li>
               ))}
             </ul>
-            <p className="mt-1.5 text-[11.5px] text-ink-3">Checked {timeAgo(d.data?.checkedAt)} by Claude Code. Sign in to account connectors from Claude Code itself.</p>
+            <p className="mt-1.5 text-[13px] text-ink-3">Checked {timeAgo(d.data?.checkedAt)} by Claude Code. Sign in to account connectors from Claude Code itself.</p>
           </>
         )}
       </section>
 
       <section>
         <h3 className="mb-2 text-[13px] font-semibold text-ink-2">Catalog</h3>
-        <p className="mb-3 text-[12.5px] text-ink-3">Reference servers from the Model Context Protocol project and Microsoft&apos;s Playwright MCP. Added at project scope, written to the project&apos;s .mcp.json, which Claude Code asks you to approve before first use.</p>
+        <p className="mb-3 text-[13px] text-ink-3">Reference servers from the Model Context Protocol project and Microsoft&apos;s Playwright MCP. Added at project scope, written to the project&apos;s .mcp.json, which Claude Code asks you to approve before first use.</p>
         <ul className="panel divide-y divide-line" aria-label="Catalog">
           {d.data?.catalog.map((c) => (
             <li key={c.id} className="flex flex-wrap items-start gap-3 p-4">
               <div className="min-w-0 flex-1 basis-64">
                 <p className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-ink">{c.name}</span>
-                  <span className="text-[12px] text-ink-3">{c.category}</span>
+                  <span className="text-[13px] text-ink-3">{c.category}</span>
                   {names.has(c.id) ? <Badge tone="ok">Added</Badge> : <Badge>{c.license}</Badge>}
                 </p>
                 <p className="mt-1 text-[13px] text-ink-2">{c.summary}</p>
-                <p className="mt-1 text-[12px] text-ink-3">
+                <p className="mt-1 text-[13px] text-ink-3">
                   Can: {c.permissions.join(", ").toLowerCase()}
                   {c.needsUv ? ". Needs uv" : ""}
                   {c.needsNode ? ". Needs Node.js" : ""}.
                 </p>
               </div>
               <div className="flex gap-1.5">
-                <Button size="sm" variant="primary" disabled={!project || names.has(c.id)} onClick={() => setAdd(c)}>
+                <Button size="sm" disabled={!project || names.has(c.id)} onClick={() => setAdd(c)}>
                   Add to project
                 </Button>
-                <a href={c.source} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-control)] px-2 text-[12.5px] text-ink-2 hover:bg-surface-2 hover:text-ink">
+                <a href={c.source} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-control)] px-2 text-[13px] text-ink-2 hover:bg-surface-2 hover:text-ink">
                   Source <ExternalLink size={11} aria-hidden />
                 </a>
               </div>

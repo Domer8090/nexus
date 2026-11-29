@@ -21,6 +21,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("deadline"), endsAt: z.iso.datetime() }),
   z.object({ action: z.literal("stop") }),
   z.object({ action: z.literal("resume") }),
+  z.object({ action: z.literal("recap") }),
   z.object({ action: z.literal("end"), next: z.enum(["beginner", "advanced"]).default("advanced") }),
 ]);
 
@@ -47,6 +48,10 @@ export async function POST(req: Request) {
       return bad((e as Error).message);
     }
     return Response.json({ ok: true });
+  }
+  if (a.action === "recap") {
+    if (!cur?.endedAt) return bad("No hackathon has ended.");
+    return Response.json({ settings: saveSettings({ hackathon: { ...cur, recapSeen: true } }) });
   }
   if (a.action === "end") {
     if (!cur || cur.endedAt) return bad("No hackathon is running.");

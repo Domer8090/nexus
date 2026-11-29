@@ -47,7 +47,15 @@ function fitsRequest(a: AgentStatus, hasImages: boolean) {
   return !hasImages || a.kind !== "local-runtime";
 }
 
-export async function pickAgent(request: string, hasImages: boolean, set: { claudeModel?: string | null; codexModel?: string | null }): Promise<Pick> {
+export async function pickAgent(request: string, hasImages: boolean, set: { claudeModel?: string | null; codexModel?: string | null }, choose?: { agentId: string; model?: string | null }): Promise<Pick> {
+  if (choose) {
+    // The person picked the agent: no routing, only checks that it can do the job.
+    const a = (await detectAll()).find((x) => x.id === choose.agentId);
+    if (!a || !fitsRequest(a, hasImages)) throw new Error(a ? `${a.displayName} can't take this${hasImages ? " (it can't read images here)" : ""}. Pick another agent or Auto.` : "That agent isn't installed.");
+    const lim = limitsFor(a.id);
+    const model = choose.model || bestModel(a, "build", set);
+    return { agentId: a.id, agentName: a.displayName, model, role: "solo", why: `You picked ${a.displayName}.${lim && lim.level !== "ok" ? ` ${describe(lim)}` : ""}`, by: "rules" };
+  }
   const all = (await detectAll()).filter((a) => fitsRequest(a, hasImages));
   // Skip agents that already reported a full usage limit, unless nothing else is ready.
   const open = all.filter((a) => limitsFor(a.id)?.level !== "out");

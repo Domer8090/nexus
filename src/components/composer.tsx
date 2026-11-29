@@ -166,7 +166,7 @@ export function Composer({ workflow, session, live, onSent, canPoint, compact, n
       {a.ui}
       {a.thumbs}
       {picked.map((p, i) => (
-        <span key={i} className="flex items-center gap-2 self-start rounded-[var(--radius-control)] border border-line-strong px-2 py-1 font-mono text-[12px] text-ink">
+        <span key={i} className="flex items-center gap-2 self-start rounded-[var(--radius-control)] border border-line-strong px-2 py-1 font-mono text-[13px] text-ink">
           <MousePointerClick size={13} aria-hidden />
           <span className="max-w-60 truncate">{p.text || p.selector}</span>
           <button type="button" aria-label="Remove this element" onClick={() => setPicked((c) => c.filter((_, k) => k !== i))}>
@@ -196,7 +196,7 @@ export function Composer({ workflow, session, live, onSent, canPoint, compact, n
             <MousePointerClick size={16} />
           </Button>
         )}
-        <span className={cx("min-w-0 flex-1 truncate px-1 text-[12px]", note?.bad || a.error ? "text-bad" : "text-ink-3")} role="status" title={a.error ?? note?.text}>
+        <span className={cx("min-w-0 flex-1 truncate px-1 text-[13px]", note?.bad || a.error ? "text-bad" : "text-ink-3")} role="status" title={a.error ?? note?.text}>
           {a.error ?? note?.text}
         </span>
         {live && (

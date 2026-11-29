@@ -95,7 +95,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                       setMode(null);
                       setStep(step + 1);
                     }}
-                    className={cx("btn-step flex min-h-16 items-center gap-4 rounded-[var(--radius-panel)] border px-5 py-3 text-left", on ? "border-ink bg-surface-2" : "border-line-strong hover:bg-surface-2")}
+                    className={cx("btn-step flex min-h-16 items-center gap-4 rounded-[var(--radius-panel)] border px-5 py-3 text-left", on ? "border-accent bg-accent-soft" : "border-line-strong hover:bg-surface-2")}
                   >
                     <span className="flex-1">
                       <span className="block text-[18px]">{o.label}</span>
@@ -110,7 +110,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <>
               <div className="mt-10 grid gap-3" role="radiogroup" aria-labelledby="onb-title">
                 {UI_MODES.map((m) => (
-                  <label key={m} className={cx("flex cursor-pointer items-center gap-4 rounded-[var(--radius-panel)] border px-5 py-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2", chosen === m ? "border-ink bg-surface-2" : "border-line hover:border-line-strong")}>
+                  <label key={m} className={cx("flex cursor-pointer items-center gap-4 rounded-[var(--radius-panel)] border px-5 py-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-2", chosen === m ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong")}>
                     <input type="radio" name="mode" className="sr-only" checked={chosen === m} onChange={() => setMode(m)} />
                     <span className="flex-1">
                       <span className="block text-[18px]">

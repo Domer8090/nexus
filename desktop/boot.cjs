@@ -3,10 +3,13 @@
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
+const crypto = require("node:crypto");
 
 process.chdir(path.join(__dirname, "server"));
 process.env.NODE_ENV = "production";
 process.env.HOSTNAME = "127.0.0.1";
+// The native app proves it is the app with this secret, made fresh at every launch. Only the app sees it (our stdout).
+process.env.NEXUS_NATIVE_TOKEN = crypto.randomBytes(32).toString("hex");
 
 // The app holds our stdin open. If it quits or crashes, stdin ends and so do we (and the agents).
 process.stdin.resume();
@@ -32,7 +35,7 @@ const free = (port) =>
     http
       .get({ host: "127.0.0.1", port, path: "/api/settings" }, (r) => {
         r.resume();
-        if (r.statusCode === 200) console.log(`NEXUS_READY ${port}`);
+        if (r.statusCode === 200) console.log(`NEXUS_READY ${port} ${process.env.NEXUS_NATIVE_TOKEN}`);
         else retry(tries);
       })
       .on("error", () => retry(tries));

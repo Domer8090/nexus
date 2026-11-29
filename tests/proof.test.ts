@@ -71,6 +71,13 @@ describe("sharing", () => {
     const js = html.split("<script>")[1].split("</script>")[0];
     expect(() => new Function(js)).not.toThrow();
   });
+  it("shows the change without running any script", () => {
+    const html = buildPacket({ id: "h", project: "Demo", task: "t", ask: "Is the button clear?", explanation: null, proof: { items: [] }, files: [{ path: "a.ts", status: "modified", additions: 1, deletions: 0, patch: "@@ -1 +1 @@\n+const x = 1;" }] });
+    const page = html.split("<script>")[0];
+    expect(page).toContain("Is the button clear?");
+    expect(page).toContain('<span class="a">+const x = 1;</span>');
+    expect(page).toContain("<noscript>");
+  });
   it("accepts only replies to this change", () => {
     const r = (o: object) => JSON.stringify({ format: "nexus-reply/v1", id: "h1", from: "Sam", verdict: "good", overall: "Nice", notes: [], ...o });
     expect(parseReply(`here you go: ${r({})}`, "h1").from).toBe("Sam");

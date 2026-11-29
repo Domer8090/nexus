@@ -39,6 +39,8 @@ export type Hackathon = {
   workflowId: string | null;
   endedAt: string | null;
   startedAt?: string;
+  /** The recap was closed. */
+  recapSeen?: boolean;
 };
 
 /** Given to each step as it starts, so late steps know how late it is. */

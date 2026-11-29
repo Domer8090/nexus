@@ -26,15 +26,15 @@ function MapDialog({ p, open, onClose }: { p: Project; open: boolean; onClose: (
         <Wait kind="list" className="py-16" label="Loading projects" />
       ) : (
         <>
-          <p className="mt-2 font-mono text-[12px] text-ink-3">
+          <p className="mt-2 font-mono text-[13px] text-ink-3">
             {m.data.file}: {m.data.files} files, {(m.data.bytes / 1024).toFixed(1)} KB{m.data.truncated ? ", cut off at 48 KB" : ""}
           </p>
-          <pre className="term mt-2 max-h-72 overflow-auto rounded-[var(--radius-control)] border border-line p-2 text-[11.5px] whitespace-pre-wrap text-ink-2">{m.data.text}</pre>
+          <pre className="term mt-2 max-h-72 overflow-auto rounded-[var(--radius-control)] border border-line p-2 text-[13px] whitespace-pre-wrap text-ink-2">{m.data.text}</pre>
         </>
       )}
-      <p className="mt-3 text-[12.5px] text-ink-2">To make Claude Code and Codex use it, add this line to CLAUDE.md and AGENTS.md:</p>
-      <code className="term mt-1 block rounded border border-line px-2 py-1.5 text-[12px] text-ink">{POINTER}</code>
-      {state && <p className="mt-2 text-[12.5px] text-ink">{state}</p>}
+      <p className="mt-3 text-[13px] text-ink-2">To make Claude Code and Codex use it, add this line to CLAUDE.md and AGENTS.md:</p>
+      <code className="term mt-1 block rounded border border-line px-2 py-1.5 text-[13px] text-ink">{POINTER}</code>
+      {state && <p className="mt-2 text-[13px] text-ink">{state}</p>}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={() => void navigator.clipboard?.writeText(POINTER).then(() => setState("Line copied."))}>
           Copy line
@@ -68,13 +68,13 @@ function ProjectCard({ p, active, onSelect, onRemove }: { p: Project; active: bo
         <FolderGit2 size={20} className={active ? "text-accent" : "text-ink-3"} aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 className="font-mono text-[14px] font-semibold text-ink">{p.name}</h3>
-          <p className="truncate font-mono text-[11.5px] text-ink-3" title={p.path}>
+          <p className="truncate font-mono text-[13px] text-ink-3" title={p.path}>
             {tidyPath(p.path)}
           </p>
         </div>
         {active && <Badge tone="accent">Current</Badge>}
       </div>
-      <div className="mt-3 text-[12.5px] text-ink-2">
+      <div className="mt-3 text-[13px] text-ink-2">
         {!g ? (
           <Spinner />
         ) : g.isRepo ? (
@@ -89,12 +89,12 @@ function ProjectCard({ p, active, onSelect, onRemove }: { p: Project; active: bo
           <p>Not a git repo: no isolation or diff review.</p>
         )}
         {d.data?.stack.length ? <p className="mt-1">{d.data.stack.join(", ")}</p> : null}
-        {d.data?.scripts.length ? <p className="mt-1 font-mono text-[11.5px] text-ink-3">checks: {d.data.scripts.join(", ")}</p> : null}
+        {d.data?.scripts.length ? <p className="mt-1 font-mono text-[13px] text-ink-3">checks: {d.data.scripts.join(", ")}</p> : null}
       </div>
-      <p className="mt-2 text-[11.5px] text-ink-3">Opened {timeAgo(p.lastOpenedAt)}</p>
+      <p className="mt-2 text-[13px] text-ink-3">Opened {timeAgo(p.lastOpenedAt)}</p>
       <div className="mt-3 flex gap-1.5">
         {!active && (
-          <Button size="sm" variant="primary" onClick={onSelect}>
+          <Button size="sm" onClick={onSelect}>
             Make current
           </Button>
         )}

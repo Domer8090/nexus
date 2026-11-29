@@ -13,6 +13,9 @@ import { Button, ConfirmDialog, Dialog, Drawer, Segmented, Toast, cx, inputClass
 import { WhereNow } from "@/components/build-live";
 import { TalkPanel } from "@/components/talk-panel";
 import { usePicker } from "@/components/use-picker";
+import { BuildResult } from "@/components/build-result";
+import { LimitResets } from "@/components/limit-resets";
+import { shortTitle } from "@/lib/title";
 import { Checkpoints } from "@/components/checkpoints";
 import { QuestionDock } from "@/components/question-dock";
 import { ReviewChanges } from "@/components/review-changes";
@@ -64,12 +67,12 @@ export function FailureHelp({ s, agent, agents, busy, onMove, onRetry, notify }:
           ? "Nexus runs this step again by itself when the connection is back. Set a backup Wi-Fi in Settings to switch to your hotspot automatically."
         : "Read the log for details, then retry or move this step to another agent.";
   return (
-    <div role={skipped ? "status" : "alert"} className={cx("border-b border-line px-3 py-2.5 text-[12.5px] text-ink", skipped ? "bg-surface-2/60" : "bg-bad-soft")}>
+    <div role={skipped ? "status" : "alert"} className={cx("border-b border-line px-3 py-2.5 text-[13px] text-ink", skipped ? "bg-surface-2/60" : "bg-bad-soft")}>
       <p className="font-semibold">{title}</p>
       <p className="mt-0.5 text-ink-2">{fix}</p>
       {!skipped && kind === "sign-in" && cmd && (
         <div className="mt-2 flex items-center gap-1.5">
-          <code className="term rounded border border-line px-2 py-1 font-mono text-[12px]">{cmd}</code>
+          <code className="term rounded border border-line px-2 py-1 font-mono text-[13px]">{cmd}</code>
           <Button
             size="sm"
             variant="ghost"
@@ -80,11 +83,12 @@ export function FailureHelp({ s, agent, agents, busy, onMove, onRetry, notify }:
           >
             <Copy size={13} aria-hidden />
           </Button>
-          <Link href="/agents" className="text-[12px] text-accent underline underline-offset-2">
+          <Link href="/agents" className="text-[13px] text-accent underline underline-offset-2">
             Agents
           </Link>
         </div>
       )}
+      {!skipped && kind === "limit" && (s.agentId === "codex" || s.agentId === "claude-code") && <LimitResets only={s.agentId} compact className="mt-2" />}
       {!skipped && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <Button size="sm" onClick={onRetry} disabled={busy}>
@@ -104,7 +108,7 @@ export function FailureHelp({ s, agent, agents, busy, onMove, onRetry, notify }:
           )}
         </div>
       )}
-      <details className="mt-2 text-[11.5px] text-ink-3">
+      <details className="mt-2 text-[13px] text-ink-3">
         <summary className="cursor-pointer">Message from {name}</summary>
         <p className="mt-1 font-mono whitespace-pre-wrap">{s.error}</p>
       </details>
@@ -171,16 +175,17 @@ function SessionLane({ s0, scripts, projectName, onChanged, notify }: { s0: Sess
       </header>
 
       {active(s) && lastStatus && (
-        <p className="truncate border-b border-line bg-surface-2/50 px-3 py-1.5 font-mono text-[11.5px] text-ink-2" aria-live="polite">
+        <p className="truncate border-b border-line bg-surface-2/50 px-3 py-1.5 font-mono text-[13px] text-ink-2" aria-live="polite">
           {tidyPath(lastStatus.replace(s.cwd + "/", ""))}
         </p>
       )}
       {s.notice && !s.error && (
-        <p className="flex gap-2 border-b border-line bg-accent-soft px-3 py-2 text-[12.5px] text-ink" aria-live="polite">
+        <p className="flex gap-2 border-b border-line bg-accent-soft px-3 py-2 text-[13px] text-ink" aria-live="polite">
           <Info size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden />
           {s.notice}
         </p>
       )}
+      {s.notice && !s.error && s.retryAt && (s.agentId === "codex" || s.agentId === "claude-code") && <LimitResets only={s.agentId} compact className="border-b border-line px-3 py-2" />}
       {s.error && <FailureHelp s={s} agent={agent} agents={agents} busy={!!busy} onMove={(agentId) => act("reassign", { agentId })} onRetry={() => act("retry")} notify={notify} />}
 
       <div className="flex items-center gap-2 px-3 pt-2">
@@ -194,7 +199,7 @@ function SessionLane({ s0, scripts, projectName, onChanged, notify }: { s0: Sess
             { value: "activity", label: `Activity (${events.length})` },
           ]}
         />
-        {s.status === "queued" && s.dependsOn && <span className="text-[12px] text-ink-3">Waiting for the previous step</span>}
+        {s.status === "queued" && s.dependsOn && <span className="text-[13px] text-ink-3">Waiting for the previous step</span>}
       </div>
 
       <div ref={outRef} className="max-h-[26rem] min-h-40 flex-1 overflow-y-auto px-3 py-2">
@@ -204,10 +209,10 @@ function SessionLane({ s0, scripts, projectName, onChanged, notify }: { s0: Sess
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
             </div>
           ) : (
-            <p className="text-[12.5px] text-ink-3">{active(s) ? "Waiting for the agent's first words…" : "No text output."}</p>
+            <p className="text-[13px] text-ink-3">{active(s) ? "Waiting for the agent's first words…" : "No text output."}</p>
           )
         ) : (
-          <ol className="flex flex-col gap-1 font-mono text-[11.5px]">
+          <ol className="flex flex-col gap-1 font-mono text-[13px]">
             {events
               .filter((e) => e.kind !== "text")
               .map((e) => (
@@ -223,8 +228,8 @@ function SessionLane({ s0, scripts, projectName, onChanged, notify }: { s0: Sess
 
       {files.length > 0 && (
         <div className="border-t border-line px-3 py-2">
-          <p className="mb-1 text-[11.5px] font-medium text-ink-3">Files touched ({files.length})</p>
-          <ul className="flex max-h-24 flex-col gap-0.5 overflow-y-auto font-mono text-[11.5px] text-ink-2">
+          <p className="mb-1 text-[13px] font-medium text-ink-3">Files touched ({files.length})</p>
+          <ul className="flex max-h-24 flex-col gap-0.5 overflow-y-auto font-mono text-[13px] text-ink-2">
             {files.map((f) => (
               <li key={f} className="truncate">
                 {f.replace(s.cwd + "/", "")}
@@ -235,7 +240,7 @@ function SessionLane({ s0, scripts, projectName, onChanged, notify }: { s0: Sess
       )}
 
       <footer className="border-t border-line px-3 py-2">
-        <dl className="tabular flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] text-ink-3">
+        <dl className="tabular flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-ink-3">
           <div className="flex gap-1">
             <dt>Tokens in/out</dt>
             <dd className="text-ink-2">{s.usage ? `${fmtNum((s.usage.inputTokens ?? 0) + (s.usage.cacheReadTokens ?? 0) + (s.usage.cacheWriteTokens ?? 0))} / ${fmtNum(s.usage.outputTokens)}` : active(s) ? "…" : "Usage unavailable from this agent"}</dd>
@@ -258,7 +263,7 @@ function SessionLane({ s0, scripts, projectName, onChanged, notify }: { s0: Sess
           </div>
         </dl>
         {s.usage && (
-          <p className="mt-0.5 text-[10.5px] text-ink-3">
+          <p className="mt-0.5 text-[13px] text-ink-3">
             Source: {s.usage.source}.{agent?.kind === "local-runtime" ? " Runs locally, no account usage." : " Input includes cached context. Nexus shows no dollar cost for subscription sessions."}
           </p>
         )}
@@ -304,10 +309,10 @@ function SessionLane({ s0, scripts, projectName, onChanged, notify }: { s0: Sess
         </div>
         {checkResult && (
           <div className="mt-2">
-            <p className={cx("text-[12px] font-medium", checkResult.ok ? "text-ok" : "text-bad")}>
+            <p className={cx("text-[13px] font-medium", checkResult.ok ? "text-ok" : "text-bad")}>
               {checkResult.command}: {checkResult.ok ? "passed" : "failed"} in {(checkResult.durationMs / 1000).toFixed(1)}s
             </p>
-            <pre className="term mt-1 max-h-48 overflow-auto rounded border border-line p-2 text-[11px] whitespace-pre-wrap text-ink-2">{checkResult.output || "(no output)"}</pre>
+            <pre className="term mt-1 max-h-48 overflow-auto rounded border border-line p-2 text-[13px] whitespace-pre-wrap text-ink-2">{checkResult.output || "(no output)"}</pre>
           </div>
         )}
       </footer>
@@ -315,13 +320,13 @@ function SessionLane({ s0, scripts, projectName, onChanged, notify }: { s0: Sess
       <ReviewChanges s={s} open={diffOpen} onClose={() => setDiffOpen(false)} onChanged={onChanged} onDiscard={s.worktreeBranch ? () => setConfirm("discard") : undefined} notify={notify} projectName={projectName} />
 
       <Drawer open={termOpen} onClose={() => setTermOpen(false)} title={<h2 className="text-[16px] font-semibold">Session log</h2>}>
-        <p className="mb-1 text-[12px] text-ink-3">Command (secrets redacted, brief shortened)</p>
-        <pre className="term mb-3 overflow-x-auto rounded border border-line p-2 text-[11px] whitespace-pre-wrap text-ink">{s.command.join(" ") || "Not started"}</pre>
-        <p className="mb-1 text-[12px] text-ink-3">
+        <p className="mb-1 text-[13px] text-ink-3">Command (secrets redacted, brief shortened)</p>
+        <pre className="term mb-3 overflow-x-auto rounded border border-line p-2 text-[13px] whitespace-pre-wrap text-ink">{s.command.join(" ") || "Not started"}</pre>
+        <p className="mb-1 text-[13px] text-ink-3">
           Folder <span className="font-mono">{tidyPath(s.cwd)}</span>
           {s.nativeSessionId ? `, native session ${s.nativeSessionId}` : ""}
         </p>
-        <pre className="term max-h-[60vh] overflow-auto rounded border border-line p-2 text-[11px] whitespace-pre-wrap text-ink-2">
+        <pre className="term max-h-[60vh] overflow-auto rounded border border-line p-2 text-[13px] whitespace-pre-wrap text-ink-2">
           {events.map((e) => `${e.at.slice(11, 19)} ${e.kind.padEnd(11)} ${e.text}`).join("\n") || "No events yet."}
         </pre>
       </Drawer>
@@ -404,8 +409,8 @@ function SessionLane({ s0, scripts, projectName, onChanged, notify }: { s0: Sess
           <Picker label="Script from the project's package.json" className="font-mono" value={check ?? ""} onChange={setCheck} options={scripts.map((sc) => ({ value: sc, label: sc }))} />
         </div>
         <p className="mb-1">Nexus will run this in {s.worktreeBranch ? "the session's worktree" : "the project folder"}:</p>
-        <pre className="term rounded border border-line p-2 text-[12px] text-ink">npm run {check}</pre>
-        <p className="mt-2 text-[12px] text-ink-3">It runs the project&apos;s own script, which can do anything that script does. Up to 5 minutes.</p>
+        <pre className="term rounded border border-line p-2 text-[13px] text-ink">npm run {check}</pre>
+        <p className="mt-2 text-[13px] text-ink-3">It runs the project&apos;s own script, which can do anything that script does. Up to 5 minutes.</p>
       </Dialog>
     </article>
   );
@@ -423,7 +428,7 @@ function AgentCursor({ name, color, seed }: { name: string; color: string; seed:
       <svg width="18" height="18" viewBox="0 0 18 18" className="drop-shadow">
         <path d="M2 1.5 L16 8 L9.6 9.6 L7.6 16 Z" fill={color} stroke="#111" strokeWidth="1" strokeLinejoin="round" />
       </svg>
-      <span className="ml-3 inline-block rounded-[3px] px-1.5 py-0.5 font-sans text-[12px] font-semibold whitespace-nowrap text-black" style={{ background: color }}>
+      <span className="ml-3 inline-block rounded-[3px] px-1.5 py-0.5 font-sans text-[13px] font-semibold whitespace-nowrap text-black" style={{ background: color }}>
         {name}
       </span>
     </span>
@@ -449,7 +454,7 @@ function CanvasFrame({ s, idx, picked, onPick, preview, big, frame, pointing }: 
   }, [tail]);
   return (
     <div className={cx("flex min-h-0 flex-col", big ? "lg:col-span-7 lg:row-span-2" : "lg:col-span-5")}>
-      <p className={cx("mb-1.5 truncate text-[13px]", running ? "text-[#7fb2ff]" : "text-white/55")}>{cur.title}</p>
+      <p className={cx("mb-1.5 truncate text-[13px]", running ? "text-accent" : "text-white/55")}>{cur.title}</p>
       <button
         type="button"
         onClick={onPick}
@@ -458,13 +463,13 @@ function CanvasFrame({ s, idx, picked, onPick, preview, big, frame, pointing }: 
         className={cx(
           "canvas-frame relative flex min-h-0 flex-1 overflow-hidden rounded-[2px] bg-[#0d0d0d] text-left outline-offset-0 transition-[outline-color]",
           big ? "min-h-[22rem]" : "min-h-[10.5rem]",
-          running ? "outline outline-1 outline-[#4d8dff]" : failed ? "outline outline-1 outline-bad" : picked ? "outline outline-1 outline-white/60" : "outline outline-1 outline-white/10 hover:outline-white/30",
+          running ? "outline outline-1 outline-accent" : failed ? "outline outline-1 outline-bad" : picked ? "outline outline-1 outline-white/60" : "outline outline-1 outline-white/10 hover:outline-white/30",
         )}
       >
         {running && (
           <>
             {["-left-[3px] -top-[3px]", "-right-[3px] -top-[3px]", "-left-[3px] -bottom-[3px]", "-right-[3px] -bottom-[3px]"].map((p) => (
-              <span key={p} aria-hidden className={cx("absolute z-10 size-[6px] border border-[#4d8dff] bg-white", p)} />
+              <span key={p} aria-hidden className={cx("absolute z-10 size-[6px] border border-accent bg-white", p)} />
             ))}
           </>
         )}
@@ -592,6 +597,7 @@ export function RunDetail() {
   const lanes = [...sessions].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   // One step on screen at a time: the one you picked, else the one that needs you, else the last builder.
   const auto = lanes.find((x) => x.status === "failed" && !x.optional) ?? lanes.find((x) => x.status === "running") ?? [...lanes].reverse().find((x) => x.permissions.editFiles) ?? lanes[lanes.length - 1];
+  const allDone = sessions.every((x) => ["completed", "applied"].includes(x.status) || (x.optional && x.status === "failed")) && sessions.some((x) => x.permissions.editFiles);
   const shown = lanes.some((x) => x.id === pick) ? pick! : auto?.id ?? "";
   return (
     <div className="w-full">
@@ -599,14 +605,14 @@ export function RunDetail() {
         <Link href="/runs" className="btn-step rounded-[var(--radius-control)] border border-white/20 px-3 py-1.5 text-[14px] text-white/85 hover:bg-white/10">
           Runs
         </Link>
-        <h2 className="font-display min-w-0 flex-1 truncate text-[24px] leading-tight sm:text-[30px]">{workflow.name}</h2>
+        <h2 className="font-display min-w-0 flex-1 truncate text-[22px] leading-tight sm:text-[26px]" title={workflow.name}>{shortTitle(workflow.name, 70)}</h2>
         <details className="relative">
           <summary className="btn-step cursor-pointer list-none rounded-[var(--radius-control)] border border-white/20 px-3 py-1.5 text-[14px] text-white/85 hover:bg-white/10">Prompt</summary>
           <pre className="term absolute right-0 z-20 mt-2 max-h-96 w-[min(90vw,720px)] overflow-auto rounded border border-line bg-canvas p-4 text-[13px] whitespace-pre-wrap text-ink-2">{workflow.brief}</pre>
         </details>
         <Checkpoints workflow={id} live={sessions.some((x) => x.status === "running" || x.status === "starting")} onRestored={wf.reload} />
         <Button
-          variant={workflow.saved ? "secondary" : "primary"}
+          variant="secondary"
           onClick={async () => {
             await api(`/api/workflows/${id}`, { method: "PATCH", body: { saved: !workflow.saved } });
             wf.reload();
@@ -616,11 +622,17 @@ export function RunDetail() {
           <Bookmark size={14} fill={workflow.saved ? "currentColor" : "none"} aria-hidden /> {workflow.saved ? "Saved" : "Save"}
         </Button>
       </header>
-      <RunStatus sessions={sessions} onPick={setPick} />
+      {allDone && !sessions.some((x) => x.status === "discarded") ? (
+        <div className="mb-4">
+          <BuildResult name={workflow.name} sessions={sessions} onChanged={wf.reload} />
+        </div>
+      ) : (
+        <RunStatus sessions={sessions} onPick={setPick} />
+      )}
       <div className="mb-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.3fr_1fr]">
         <WhereNow sessions={sessions} />
         <div className="flex min-w-0 flex-col gap-4">
-          <TalkPanel workflow={id} current={lanes.find((x) => x.status === "running") ?? [...lanes].reverse().find((x) => x.permissions.editFiles && x.startedAt)} live={sessions.some(active)} name="the agent" canPoint />
+          <TalkPanel workflow={id} current={lanes.find((x) => x.status === "running") ?? [...lanes].reverse().find((x) => x.permissions.editFiles && x.startedAt)} live={sessions.some(active)} name="the agent" canPoint done={allDone} />
           <QuestionDock id={id} kind="run" live={sessions.some(active)} />
         </div>
       </div>

@@ -12,7 +12,7 @@ import { api, fmtNum, timeAgo, useApi, usePref } from "@/lib/client";
 import { tidyPath } from "@/lib/format";
 import { STACK_STAGES, type CatalogSkill, type InstalledSkill, type SkillDetail, type SkillStack, type StackStage } from "@/lib/types";
 
-type Tab = "discover" | "collections" | "installed" | "stack";
+type Tab = "discover" | "collections" | "installed";
 type Collection = { id: string; title: string; summary: string; skills: { id: string; role: string }[]; conflicts?: string };
 type Plan = { plan: { preview: string; destination: string }; review: SkillDetail["review"]; license: string | null; sourcePath: string | null; commit: string | null; error?: string };
 
@@ -79,7 +79,7 @@ function SkillInspector({ id, onClose, notify, onInstalled }: { id: string | nul
       title={
         <div className="min-w-0">
           <h2 className="truncate text-[17px] font-semibold">{s?.name ?? id?.split("@")[1]}</h2>
-          <p className="truncate font-mono text-[12px] text-ink-3">{id}</p>
+          <p className="truncate font-mono text-[13px] text-ink-3">{id}</p>
         </div>
       }
     >
@@ -116,7 +116,7 @@ function SkillInspector({ id, onClose, notify, onInstalled }: { id: string | nul
           {tab === "overview" && (
             <>
               <p className="text-ink">{s.description || "No description in the frontmatter."}</p>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[12.5px]">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
                 <dt className="text-ink-3">Repository</dt>
                 <dd>
                   <a href={s.repoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent underline underline-offset-2">
@@ -141,8 +141,8 @@ function SkillInspector({ id, onClose, notify, onInstalled }: { id: string | nul
                 <dd>Agents that read the Agent Skills SKILL.md format; the Skills CLI links it per agent.</dd>
               </dl>
               <div>
-                <h3 className="mb-1 text-[12.5px] font-semibold text-ink-2">Files ({s.files.length})</h3>
-                <ul className="max-h-40 overflow-y-auto font-mono text-[11.5px]">
+                <h3 className="mb-1 text-[13px] font-semibold text-ink-2">Files ({s.files.length})</h3>
+                <ul className="max-h-40 overflow-y-auto font-mono text-[13px]">
                   {s.files.map((f) => (
                     <li key={f.path} className="flex gap-2">
                       <span className={cx("w-12 shrink-0", f.kind === "script" ? "text-warn" : "text-ink-3")}>{f.kind}</span>
@@ -161,7 +161,7 @@ function SkillInspector({ id, onClose, notify, onInstalled }: { id: string | nul
           )}
           {tab === "review" && review && (
             <div className="flex flex-col gap-3">
-              <p className="text-[12.5px] text-ink-2">
+              <p className="text-[13px] text-ink-2">
                 Best-effort static review on {new Date(review.reviewedAt).toLocaleString()}. It matches known risky patterns; it is not a guarantee of safety.
               </p>
               {review.findings.length === 0 ? (
@@ -169,7 +169,7 @@ function SkillInspector({ id, onClose, notify, onInstalled }: { id: string | nul
               ) : (
                 <ul className="flex flex-col gap-1.5">
                   {review.findings.map((f, i) => (
-                    <li key={i} className="flex gap-2 text-[12.5px]">
+                    <li key={i} className="flex gap-2 text-[13px]">
                       <Badge tone={f.severity === "high" ? "bad" : f.severity === "medium" ? "warn" : "neutral"}>{f.severity}</Badge>
                       <span className="min-w-0">
                         <span className="font-mono text-ink">
@@ -184,16 +184,16 @@ function SkillInspector({ id, onClose, notify, onInstalled }: { id: string | nul
               )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <h3 className="text-[12.5px] font-semibold text-ink-2">Checked</h3>
-                  <ul className="mt-1 list-disc pl-4 text-[12px] text-ink-2">
+                  <h3 className="text-[13px] font-semibold text-ink-2">Checked</h3>
+                  <ul className="mt-1 list-disc pl-4 text-[13px] text-ink-2">
                     {review.checked.map((c) => (
                       <li key={c}>{c}</li>
                     ))}
                   </ul>
                 </div>
                 <div>
-                  <h3 className="text-[12.5px] font-semibold text-ink-2">Not checked</h3>
-                  <ul className="mt-1 list-disc pl-4 text-[12px] text-ink-2">
+                  <h3 className="text-[13px] font-semibold text-ink-2">Not checked</h3>
+                  <ul className="mt-1 list-disc pl-4 text-[13px] text-ink-2">
                     {review.notChecked.map((c) => (
                       <li key={c}>{c}</li>
                     ))}
@@ -220,35 +220,35 @@ function SkillInspector({ id, onClose, notify, onInstalled }: { id: string | nul
                       { value: "global", label: "Global (all projects)" },
                     ]}
                   />
-                  <div className="flex items-center gap-2 text-[12.5px] text-ink-2">
+                  <div className="flex items-center gap-2 text-[13px] text-ink-2">
                     Agent
                     <div className="w-44">
                       <Picker label="Agent" size="sm" value={agent} onChange={setAgent} options={AGENT_TARGETS.map((a) => ({ value: a.v, label: a.l }))} />
                     </div>
                   </div>
                 </div>
-                {scope === "project" && !project && <p className="mt-2 text-[12.5px] text-warn">Select a project first, or install globally.</p>}
+                {scope === "project" && !project && <p className="mt-2 text-[13px] text-warn">Select a project first, or install globally.</p>}
                 {!plan ? (
                   <Button className="mt-3" onClick={makePlan} disabled={planBusy || (scope === "project" && !project)}>
                     {planBusy ? <Spinner /> : <PackagePlus size={14} aria-hidden />} Preview install
                   </Button>
                 ) : (
                   <div className="mt-3 flex flex-col gap-2">
-                    <p className="text-[12.5px] text-ink-2">Nexus will run the official Skills CLI:</p>
+                    <p className="text-[13px] text-ink-2">Nexus will run the official Skills CLI:</p>
                     <CommandLine command={plan.plan.preview} />
-                    <p className="text-[12.5px] text-ink-2">
+                    <p className="text-[13px] text-ink-2">
                       Destination: <span className="font-mono">{tidyPath(plan.plan.destination)}</span>
                     </p>
-                    <p className="text-[12.5px] text-ink-2">
+                    <p className="text-[13px] text-ink-2">
                       Source: <span className="font-mono">{plan.sourcePath ?? "Unavailable"}</span> at <span className="font-mono">{plan.commit?.slice(0, 12) ?? "Unavailable"}</span>, license {plan.license ?? "Unavailable"}. The CLI fetches the repository&apos;s current default branch.
                     </p>
                     {plan.review.outcome !== "reviewed" && (
-                      <label className="flex items-start gap-2 rounded border border-warn/40 bg-warn-soft p-2 text-[12.5px] text-ink">
+                      <label className="flex items-start gap-2 rounded border border-warn/40 bg-warn-soft p-2 text-[13px] text-ink">
                         <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />
                         I read the review findings ({plan.review.findings.filter((f) => f.severity !== "low" && f.severity !== "info").length} medium or high) and the skill&apos;s scripts. I accept the risk.
                       </label>
                     )}
-                    <label className="flex items-start gap-2 text-[12.5px] text-ink">
+                    <label className="flex items-start gap-2 text-[13px] text-ink">
                       <input type="checkbox" checked={approve} onChange={(e) => setApprove(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />
                       Run this command to install third-party instructions{s.files.some((f) => f.kind === "script") ? " and scripts" : ""} for {AGENT_TARGETS.find((a) => a.v === agent)?.l}.
                     </label>
@@ -257,7 +257,7 @@ function SkillInspector({ id, onClose, notify, onInstalled }: { id: string | nul
                     </Button>
                   </div>
                 )}
-                {result && <pre className="term mt-3 max-h-40 overflow-auto rounded border border-line p-2 text-[11px] whitespace-pre-wrap text-ink-2">{result}</pre>}
+                {result && <pre className="term mt-3 max-h-40 overflow-auto rounded border border-line p-2 text-[13px] whitespace-pre-wrap text-ink-2">{result}</pre>}
               </>
             )}
           </section>
@@ -273,20 +273,20 @@ function CatalogCard({ c, installed, onInspect }: { c: CatalogSkill; installed: 
       <div className="flex min-w-0 flex-1 basis-56 items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-mono text-[13.5px] font-semibold text-ink">{c.skill}</h3>
-          <p className="truncate text-[12px] text-ink-3">
+          <p className="truncate text-[13px] text-ink-3">
             {c.owner}/{c.repo}
           </p>
         </div>
         {installed && <Badge tone="ok">Installed</Badge>}
       </div>
-      <p className="text-[12px] text-ink-2">
+      <p className="text-[13px] text-ink-2">
         {c.installs != null ? `${fmtNum(c.installs)} installs` : "Installs: Unavailable"} <span className="text-ink-3">(skills.sh, {timeAgo(c.retrievedAt)})</span>
       </p>
       <div className="flex gap-1.5">
-        <Button size="sm" variant="primary" onClick={onInspect}>
+        <Button size="sm" onClick={onInspect}>
           <ShieldCheck size={13} aria-hidden /> Inspect
         </Button>
-        <a href={c.url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-control)] px-2 text-[12.5px] text-ink-2 hover:bg-surface-2 hover:text-ink">
+        <a href={c.url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-[var(--radius-control)] px-2 text-[13px] text-ink-2 hover:bg-surface-2 hover:text-ink">
           skills.sh <ExternalLink size={11} aria-hidden />
         </a>
       </div>
@@ -329,7 +329,7 @@ function StackPanel({ installedAll, notify }: { installedAll: InstalledSkill[]; 
         <label htmlFor="stack-add" className="sr-only">
           Skill id
         </label>
-        <input id="stack-add" list="stack-installed" value={addId} onChange={(e) => setAddId(e.target.value)} placeholder="owner/repo@skill" className={cx(inputClass, "max-w-sm font-mono text-[12.5px]")} />
+        <input id="stack-add" list="stack-installed" value={addId} onChange={(e) => setAddId(e.target.value)} placeholder="owner/repo@skill" className={cx(inputClass, "max-w-sm font-mono text-[13px]")} />
         <datalist id="stack-installed">
           {installedAll.filter((s) => s.source).map((s) => (
             <option key={s.path} value={`${s.source}@${s.name}`} />
@@ -341,20 +341,20 @@ function StackPanel({ installedAll, notify }: { installedAll: InstalledSkill[]; 
         </a>
       </div>
       {style.length > 1 && (
-        <p className="flex gap-2 rounded border border-warn/40 bg-warn-soft px-3 py-2 text-[12.5px] text-ink">
+        <p className="flex gap-2 rounded border border-warn/40 bg-warn-soft px-3 py-2 text-[13px] text-ink">
           <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warn" aria-hidden /> {style.map((s) => s.id.split("@")[1]).join(", ")} all steer visual style. Pick one as the lead.
         </p>
       )}
       <div className="grid gap-3 md:grid-cols-5">
         {STACK_STAGES.map((stage) => (
           <section key={stage} className="rounded-[var(--radius-control)] border border-line p-2.5">
-            <h3 className="mb-2 text-[12.5px] font-semibold capitalize text-ink-2">{stage}</h3>
+            <h3 className="mb-2 text-[13px] font-semibold capitalize text-ink-2">{stage}</h3>
             <ul className="flex flex-col gap-1.5">
               {draft.items
                 .filter((i) => i.stage === stage)
                 .map((i) => (
                   <li key={i.id} className="rounded border border-line bg-surface-2 p-1.5">
-                    <p className="truncate font-mono text-[11.5px] text-ink" title={i.id}>
+                    <p className="truncate font-mono text-[13px] text-ink" title={i.id}>
                       {i.id.split("@")[1]}
                     </p>
                     <div className="mt-1 flex gap-1">
@@ -372,7 +372,7 @@ function StackPanel({ installedAll, notify }: { installedAll: InstalledSkill[]; 
         ))}
       </div>
       <div>
-        <label htmlFor="stack-instr" className="mb-1 block text-[12.5px] font-medium text-ink-2">
+        <label htmlFor="stack-instr" className="mb-1 block text-[13px] font-medium text-ink-2">
           Project instructions for agents
         </label>
         <textarea
@@ -429,7 +429,6 @@ export function SkillsView() {
               { value: "discover", label: "Discover" },
               { value: "collections", label: "Collections" },
               { value: "installed", label: `Installed (${installedAll.length})` },
-              { value: "stack", label: "Project stack" },
             ]}
           />
         }
@@ -456,7 +455,7 @@ export function SkillsView() {
             </Button>
           </form>
           <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Quick searches">
-            {QUICK.map((k) => (
+            {QUICK.slice(0, 4).map((k) => (
               <button
                 key={k}
                 type="button"
@@ -465,13 +464,13 @@ export function SkillsView() {
                   setQuery(k);
                   setQ(k);
                 }}
-                className={cx("rounded-full border px-2.5 py-0.5 text-[12.5px]", query === k ? "border-accent bg-accent-soft text-ink" : "border-line text-ink-2 hover:text-ink")}
+                className={cx("rounded-full border px-2.5 py-0.5 text-[13px]", query === k ? "border-accent bg-accent-soft text-ink" : "border-line text-ink-2 hover:text-ink")}
               >
                 {k}
               </button>
             ))}
           </div>
-          <p className="mt-3 text-[12px] text-ink-3" aria-live="polite">
+          <p className="mt-3 text-[13px] text-ink-3" aria-live="polite">
             {search.loading ? "Searching skills.sh…" : search.data ? `${search.data.items.length} results for “${query}”, sorted by skills.sh install count. License and review appear after you inspect one. Retrieved ${timeAgo(search.data.retrievedAt)}${search.data.cached ? " (cached)" : ""}.` : ""}
           </p>
           {search.data?.error && <p className="mt-2 text-bad">{search.data.error}</p>}
@@ -498,11 +497,11 @@ export function SkillsView() {
               <summary className="flex cursor-pointer list-none items-center gap-2">
                 <ChevronDown size={14} className="shrink-0 text-ink-3 transition-transform group-open:rotate-180" aria-hidden />
                 <span className="font-semibold text-ink">{c.title}</span>
-                <span className="text-[12px] text-ink-3">{c.skills.length} skills</span>
+                <span className="text-[13px] text-ink-3">{c.skills.length} skills</span>
               </summary>
               <p className="mt-2 text-[13px] text-ink-2">{c.summary}</p>
               {c.conflicts && (
-                <p className="mt-2 flex gap-2 text-[12.5px] text-warn">
+                <p className="mt-2 flex gap-2 text-[13px] text-warn">
                   <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden /> {c.conflicts}
                 </p>
               )}
@@ -510,8 +509,8 @@ export function SkillsView() {
                 {c.skills.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center gap-2 py-2">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-mono text-[12.5px] text-ink">{s.id}</span>
-                      <span className="text-[12px] text-ink-3">{s.role}</span>
+                      <span className="block truncate font-mono text-[13px] text-ink">{s.id}</span>
+                      <span className="text-[13px] text-ink-3">{s.role}</span>
                     </span>
                     {isInstalled(s.id.split("@")[1]) && <Badge tone="ok">Installed</Badge>}
                     <Button size="sm" onClick={() => setInspect(s.id)}>
@@ -528,7 +527,7 @@ export function SkillsView() {
 
       {tab === "installed" && (
         <div className="flex flex-col gap-5">
-          <p className="text-[12.5px] text-ink-3">
+          <p className="text-[13px] text-ink-3">
             Read from <span className="font-mono">skills list --json</span>. The Skills CLI has no disable command, so Nexus offers update and remove. Remove deletes the skill from the agents it was linked to.
           </p>
           {(["project", "global"] as const).map((scope) => {
@@ -548,7 +547,7 @@ export function SkillsView() {
                       <li key={s.path} className="flex flex-wrap items-center gap-2 px-3 py-2">
                         <span className="min-w-0 flex-1">
                           <span className="block font-mono text-[13px] text-ink">{s.name}</span>
-                          <span className="block truncate text-[11.5px] text-ink-3">
+                          <span className="block truncate text-[13px] text-ink-3">
                             {s.source ?? "Unknown source"}, {s.agents.join(", ") || "no agents linked"}, {tidyPath(s.path)}
                           </span>
                         </span>
@@ -585,7 +584,7 @@ export function SkillsView() {
           {inst.data?.history.length ? (
             <details>
               <summary className="mb-2 cursor-pointer text-[13px] font-semibold text-ink-2">Install history (Nexus)</summary>
-              <ul className="font-mono text-[11.5px] text-ink-2">
+              <ul className="font-mono text-[13px] text-ink-2">
                 {inst.data.history.slice(0, 20).map((h, i) => (
                   <li key={i}>
                     {h.at.slice(0, 16).replace("T", " ")} {h.action} {h.skill_id} ({h.scope}, {h.agent}){h.commit_sha ? ` @${h.commit_sha.slice(0, 8)}` : ""}
@@ -598,7 +597,14 @@ export function SkillsView() {
         </div>
       )}
 
-      {tab === "stack" && <StackPanel installedAll={installedAll} notify={notify} />}
+      {tab === "installed" && (
+        <details className="mt-6 border-t border-line pt-4">
+          <summary className="cursor-pointer text-[15px] text-ink">Project stack</summary>
+          <div className="mt-4">
+            <StackPanel installedAll={installedAll} notify={notify} />
+          </div>
+        </details>
+      )}
 
       <SkillInspector id={inspect} onClose={() => setInspect(null)} notify={notify} onInstalled={inst.reload} />
       <ConfirmDialog

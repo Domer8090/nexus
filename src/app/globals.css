@@ -2,7 +2,7 @@
 
 /*
   Nexus design tokens
-  Monochrome: true black canvas, white ink in steps of opacity, white as the one action colour.
+  Monochrome: true black canvas, white ink, grey surfaces, and one blue (about a tenth of a screen) for the main action, selection and focus.
   Geist for reading, Geist Mono for labels, buttons and anything a machine produced.
   Corners are near-square (2 to 6px). Colour appears only for status: ok, warn, bad.
 */
@@ -11,17 +11,17 @@
   --canvas: #000000;
   --canvas-tint-a: #0b0b0d;
   --canvas-tint-b: #050505;
-  --surface: #0a0a0a;
-  --surface-2: #141414;
+  --surface: #0f1013;
+  --surface-2: #1a1c21;
   --ink: #ffffff;
   --ink-2: #a1a1a1;
-  --ink-3: #6e6e6e;
-  --line: #1f1f1f;
-  --line-strong: #383838;
-  --accent: #ffffff;
-  --accent-hover: #e4e4e4;
-  --accent-soft: #1c1c1c;
-  --accent-ink: #000000;
+  --ink-3: #8f9198;
+  --line: #26282e;
+  --line-strong: #41444d;
+  --accent: #4c8dff;
+  --accent-hover: #6ea3ff;
+  --accent-soft: #0e1b33;
+  --accent-ink: #00091c;
   --ok: #34d399;
   --ok-soft: #0c2018;
   --warn: #f5b04c;
@@ -44,12 +44,12 @@
   --surface-2: #f2f2f2;
   --ink: #0a0a0a;
   --ink-2: #525252;
-  --ink-3: #737373;
+  --ink-3: #666870;
   --line: #e5e5e5;
   --line-strong: #c7c7c7;
-  --accent: #0a0a0a;
-  --accent-hover: #2a2a2a;
-  --accent-soft: #ededed;
+  --accent: #1d5fd1;
+  --accent-hover: #174eac;
+  --accent-soft: #e4edfb;
   --accent-ink: #ffffff;
   --ok: #0f7a4f;
   --ok-soft: #e3f3eb;
@@ -131,9 +131,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.02em;
+  font-size: 13px;
   color: var(--ink-2);
 }
 .eyebrow::before {
@@ -189,7 +187,7 @@ body {
 
 /* Panels sit on the content layer: solid, no glass. */
 .panel {
-  background: color-mix(in oklab, var(--ink) 2%, var(--canvas));
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-raise);
@@ -396,16 +394,16 @@ body {
 .page-sky,
 .force-dark {
   --canvas: #000000;
-  --surface: #0a0a0a;
-  --surface-2: #141414;
+  --surface: #0f1013;
+  --surface-2: #1a1c21;
   --ink: #ffffff;
   --ink-2: #a1a1a1;
-  --ink-3: #6e6e6e;
-  --line: #1f1f1f;
-  --line-strong: #383838;
-  --accent: #ffffff;
-  --accent-hover: #e4e4e4;
-  --accent-ink: #000000;
+  --ink-3: #8f9198;
+  --line: #26282e;
+  --line-strong: #41444d;
+  --accent: #4c8dff;
+  --accent-hover: #6ea3ff;
+  --accent-ink: #00091c;
   color-scheme: dark;
 }
 
@@ -559,3 +557,7 @@ body {
   .w-moving { transform: translate(150px, 20px); }
   .w-moving animateMotion { display: none; }
 }
+
+/* A finished build opens like a page being unfolded. */
+.unfold { transform-origin: top center; animation: unfold 620ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes unfold { from { transform: perspective(1200px) rotateX(-38deg) scaleY(0.82); opacity: 0; } }

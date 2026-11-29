@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useId, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { X } from "lucide-react";
 import { PixelText } from "./mosaic";
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -18,9 +19,9 @@ const VARIANT: Record<Variant, string> = {
   danger: "bg-surface text-bad border border-line hover:border-bad hover:bg-bad-soft",
 };
 const SIZE: Record<Size, string> = {
-  sm: "h-8 px-2.5 text-[11.5px] gap-1.5",
-  md: "h-[34px] px-3.5 text-[12px] gap-2",
-  lg: "h-10 px-4 text-[12.5px] gap-2",
+  sm: "h-8 px-2.5 text-[13px] gap-1.5",
+  md: "h-[34px] px-3.5 text-[13px] gap-2",
+  lg: "h-10 px-4 text-[13px] gap-2",
 };
 
 export const Button = forwardRef<
@@ -32,7 +33,7 @@ export const Button = forwardRef<
       ref={ref}
       type={type}
       className={cx(
-        "btn-step inline-flex shrink-0 items-center justify-center rounded-[var(--radius-control)] font-mono font-medium tracking-[0.04em] whitespace-nowrap max-sm:min-h-11 disabled:cursor-not-allowed",
+        "btn-step inline-flex shrink-0 items-center justify-center rounded-[var(--radius-control)] font-medium whitespace-nowrap max-sm:min-h-11 disabled:cursor-not-allowed",
         VARIANT[variant],
         SIZE[size],
         className,
@@ -53,7 +54,7 @@ const TONE: Record<Tone, string> = {
 
 export function Badge({ tone = "neutral", children, className, icon }: { tone?: Tone; children: ReactNode; className?: string; icon?: ReactNode }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 rounded-[var(--radius-chip)] border px-1.5 py-px text-[12px] leading-5 font-medium whitespace-nowrap", TONE[tone], className)}>
+    <span className={cx("inline-flex items-center gap-1 rounded-[var(--radius-chip)] border px-1.5 py-px text-[13px] leading-5 font-medium whitespace-nowrap", TONE[tone], className)}>
       {icon}
       {children}
     </span>
@@ -74,7 +75,7 @@ export function CommandLine({ command, label }: { command: string; label?: strin
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-stretch overflow-hidden rounded-[var(--radius-control)] border border-line bg-term">
-      <code className="min-w-0 flex-1 overflow-x-auto px-3 py-2 font-mono text-[12px] whitespace-pre text-ink" aria-label={label}>
+      <code className="min-w-0 flex-1 overflow-x-auto px-3 py-2 font-mono text-[13px] whitespace-pre text-ink" aria-label={label}>
         {command}
       </code>
       <button
@@ -86,7 +87,7 @@ export function CommandLine({ command, label }: { command: string; label?: strin
             window.setTimeout(() => setCopied(false), 1500);
           } catch {}
         }}
-        className="shrink-0 border-l border-line px-2.5 text-[12px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
+        className="shrink-0 border-l border-line px-2.5 text-[13px] font-medium text-ink-2 hover:bg-surface-2 hover:text-ink"
       >
         {copied ? "Copied" : "Copy"}
       </button>
@@ -126,22 +127,17 @@ export function Drawer({ open, onClose, title, children, footer }: { open: boole
  */
 export function PageHeader({ title, pixel, heading, sub, actions }: { title: string; pixel?: string; heading?: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="page-sky mb-7 overflow-hidden rounded-[var(--radius-panel)] border border-white/15 px-4 pt-6 pb-5 text-white sm:px-6 sm:pt-8 sm:pb-6">
-      <span className="eyebrow text-white/70">{title}</span>
-      {pixel && (
-        <div className="mt-4 w-full max-w-[min(100%,calc(var(--px-w,8)*2.6rem))]" style={{ ["--px-w" as string]: pixel.length }}>
-          <PixelText text={pixel} />
-        </div>
-      )}
-      {heading && (
-        <h2 className="font-display mt-4 max-w-3xl text-[24px] leading-[1.15] sm:text-[32px]">
-          {heading}
-        </h2>
-      )}
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-        {sub && <p className="max-w-2xl text-[13.5px] leading-relaxed font-light text-white/65">{sub}</p>}
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    <header className="page-sky mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 overflow-hidden rounded-[var(--radius-panel)] border border-white/15 px-4 py-4 text-white sm:px-6">
+      <div className="min-w-0 flex-1 basis-72">
+        {pixel && (
+          <div className="w-full max-w-[min(100%,calc(var(--px-w,8)*1.25rem))]" style={{ ["--px-w" as string]: pixel.length }}>
+            <PixelText text={pixel} />
+          </div>
+        )}
+        <h2 className={cx(pixel ? "sr-only" : "font-display text-[22px] leading-tight")}>{heading ?? title}</h2>
+        {sub && <p className="mt-2 max-w-2xl text-[14px] leading-snug text-white/70">{sub}</p>}
       </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
   );
 }
@@ -168,9 +164,9 @@ export function Segmented<T extends string>({
           <label
             key={o.value}
             className={cx(
-              "relative flex-1 cursor-pointer rounded-[var(--radius-chip)] text-center font-mono whitespace-nowrap transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent",
-              size === "sm" ? "px-2 py-1 text-[11.5px]" : "px-3 py-1.5 text-[12px]",
-              value === o.value ? "bg-accent text-accent-ink" : "text-ink-3 hover:text-ink",
+              "relative flex-1 cursor-pointer rounded-[var(--radius-chip)] text-center whitespace-nowrap transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent",
+              size === "sm" ? "px-2 py-1 text-[13px]" : "px-3 py-1.5 text-[13px]",
+              value === o.value ? "bg-accent-soft text-ink shadow-[inset_0_-2px_0_var(--accent)]" : "text-ink-2 hover:text-ink",
             )}
           >
             <input
@@ -192,11 +188,11 @@ export function Segmented<T extends string>({
 export function Field({ label, hint, children, htmlFor }: { label: string; hint?: string; children: ReactNode; htmlFor: string }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="font-mono text-[12px] text-ink-2">
+      <label htmlFor={htmlFor} className="text-[13px] text-ink-2">
         {label}
       </label>
       {children}
-      {hint && <p className="text-[12px] text-ink-3">{hint}</p>}
+      {hint && <p className="text-[13px] text-ink-3">{hint}</p>}
     </div>
   );
 }
@@ -246,10 +242,13 @@ export function Dialog({
     >
       {open && (
         <div className="flex max-h-[85vh] flex-col">
-          <div className="border-b border-line px-5 py-4">
-            <h2 id={titleId} className="font-display text-lg font-semibold">
+          <div className="flex items-start gap-3 border-b border-line px-5 py-4">
+            <h2 id={titleId} className="font-display min-w-0 flex-1 text-lg font-semibold">
               {title}
             </h2>
+            <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 grid size-9 shrink-0 place-items-center rounded-[var(--radius-control)] text-ink-3 hover:bg-surface-2 hover:text-ink">
+              <X size={16} aria-hidden />
+            </button>
           </div>
           <div className="overflow-y-auto px-5 py-4 text-sm text-ink-2">{children}</div>
           {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}

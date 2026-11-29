@@ -15,10 +15,12 @@ import { bestModel } from "@/lib/model-pick";
 import { startPowerWatch, waitForNetwork } from "./power";
 import { describe, limitsFor, resetsAt } from "./limits";
 import { notesContext } from "./notes";
+import { getHelp, saveHelp } from "./help";
 import { takeCheckpoint } from "./checkpoints";
 import { MAP_FILE, MAP_INSTRUCTION, buildMap, writeMap } from "./project-map";
 import { canHandOff, classifyFailure } from "@/lib/failure";
 import { parseReset } from "@/lib/limit-reset";
+import { shortTitle } from "@/lib/title";
 import type { RunningHandle } from "./agents/types";
 import { createWorktree, diff, getProject, isRepo } from "./workspace";
 import type { AgentEvent, AgentEventKind, ConciseMode, PermissionSet, PresetId, Session, SessionRole, Workflow } from "@/lib/types";
@@ -178,6 +180,32 @@ function runDueResets() {
   }
 }
 
+/**
+ * The person used a free limit reset for this agent: every step waiting on its limit runs now.
+ * Returns how many steps were started.
+ */
+export function resumeAfterReset(agentId: string): number {
+  let n = 0;
+  for (const s of listSessions({ limit: 500 })) {
+    if (s.agentId !== agentId) continue;
+    const held = s.status === "queued" && !!s.retryAt;
+    const hitLimit = s.status === "failed" && (!!s.retryAt || classifyFailure(s.error) === "limit");
+    if (!held && !hitLimit) continue;
+    n++;
+    if (held) {
+      update(s.id, { retryAt: null, notice: null, ignoreLimit: true });
+      addEvent(s.id, "system", "The usage limit was reset. Starting this step now.");
+      if (!state.queue.includes(s.id) && !state.handles.has(s.id)) state.queue.push(s.id);
+    } else {
+      addEvent(s.id, "system", "The usage limit was reset. Running this step again.");
+      retry(s.id);
+      update(s.id, { ignoreLimit: true });
+    }
+  }
+  pump();
+  return n;
+}
+
 /** Stops waiting for a limit reset, or waits again for the reset time the agent reported. */
 export function setResetWait(sessionId: string, wait: boolean): Session {
   const s = getSession(sessionId);
@@ -252,7 +280,7 @@ export async function createWorkflow(input: {
   const wf: Workflow = {
     id: input.id ?? newId("wf"),
     projectId: project.id,
-    name: input.goal.split("\n")[0].slice(0, 80),
+    name: shortTitle(input.goal, 70),
     preset: input.preset,
     goal: input.goal,
     brief: input.brief,
@@ -332,6 +360,9 @@ export function revise(sessionId: string, feedback: string, images: string[] = [
     endedAt: null,
   };
   saveSession(s);
+  // Friend replies stay with the work: the help file the friend has still matches this revision.
+  const help = getHelp(parent.id);
+  if (help) saveHelp(s.id, help);
   audit("session.revise", `${s.id} from ${parent.id}`);
   state.queue.push(s.id);
   pump();

@@ -62,6 +62,8 @@ export function clearWhichCache() {
 export function agentEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, PATH: searchPath().join(path.delimiter), NO_COLOR: "1", FORCE_COLOR: "0" };
   for (const k of STRIP_ENV) delete env[k];
+  // Any other provider key or token (CODEX_API_KEY, OPENROUTER_API_KEY, AWS_BEARER_TOKEN_BEDROCK...).
+  for (const k of Object.keys(env)) if (/(_API_KEY|_AUTH_TOKEN|_ACCESS_TOKEN|_BEARER_TOKEN\w*)$/.test(k)) delete env[k];
   return env;
 }
 

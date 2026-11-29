@@ -8,8 +8,8 @@ import type { AgentStatus, ReviewOutcome, SessionStatus } from "@/lib/types";
 export function AgentMark({ agent, size = "md" }: { agent: Pick<AgentStatus, "displayName" | "kind">; size?: "sm" | "md" | "lg" }) {
   const words = agent.displayName.split(/\s+/).filter((w) => w !== "CLI");
   const letters = words.length > 1 ? words.map((w) => w[0]).join("").slice(0, 2) : words[0].slice(0, 2);
-  const tone = agent.kind === "local-runtime" ? "text-ok border-ok/30 bg-ok-soft" : agent.kind === "harness" ? "text-warn border-warn/30 bg-warn-soft" : "text-accent border-accent/30 bg-accent-soft";
-  const sz = { sm: "size-6 text-[10px]", md: "size-8 text-[12px]", lg: "size-10 text-[14px]" }[size];
+  const tone = agent.kind === "local-runtime" ? "text-ok border-ok/30 bg-ok-soft" : agent.kind === "harness" ? "text-warn border-warn/30 bg-warn-soft" : "text-ink border-line-strong bg-surface-2";
+  const sz = { sm: "size-6 text-[13px]", md: "size-8 text-[13px]", lg: "size-10 text-[14px]" }[size];
   return (
     <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-[6px] border font-mono font-semibold", tone, sz)}>
       {letters}
@@ -38,7 +38,7 @@ export function AuthBadge({ a }: { a: AgentStatus }) {
 }
 
 export function IntegrationBadge({ a }: { a: AgentStatus }) {
-  if (a.integration === "supported") return <Badge tone="accent">Supported in Nexus</Badge>;
+  if (a.integration === "supported") return <Badge>Supported in Nexus</Badge>;
   if (a.integration === "detection-only") return <Badge>Detection only</Badge>;
   return <Badge tone="warn">Out of scope</Badge>;
 }

@@ -12,7 +12,7 @@ export const backboardReady = () => !!process.env.BACKBOARD_API_KEY?.trim();
 
 export async function backboardChat(system: string, prompt: string): Promise<{ text: string; model: string }> {
   const key = process.env.BACKBOARD_API_KEY?.trim();
-  if (!key) throw new Error("Add BACKBOARD_API_KEY to .env.local and restart Nexus to use Backboard.");
+  if (!key) throw new Error("Add BACKBOARD_API_KEY to ~/.nexus/.env (or .env.local from source) and restart Nexus to use Backboard.");
   // Optional override, written provider/model. Without it Backboard uses its own default.
   const m = process.env.BACKBOARD_MODEL?.trim().match(/^([^/]+)\/(.+)$/);
   let r: Response;
@@ -28,7 +28,7 @@ export async function backboardChat(system: string, prompt: string): Promise<{ t
     throw new Error("Couldn't reach Backboard. Check your connection and try again.");
   }
   if (!r.ok) {
-    if (r.status === 401 || r.status === 403) throw new Error("Backboard refused the API key. Check BACKBOARD_API_KEY in .env.local.");
+    if (r.status === 401 || r.status === 403) throw new Error("Backboard refused the API key. Check BACKBOARD_API_KEY in ~/.nexus/.env or .env.local.");
     if (r.status === 402) throw new Error("Backboard says this account has no credits left.");
     if (r.status === 429) throw new Error("Backboard is rate limiting this key. Wait a minute and try again.");
     throw new Error(`Backboard returned ${r.status}. ${redact((await r.text()).split(key).join("[redacted]")).slice(0, 160)}`);

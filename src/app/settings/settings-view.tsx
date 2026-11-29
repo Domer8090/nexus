@@ -9,6 +9,7 @@ import { useWorkspace } from "@/components/workspace-context";
 import { api, useApi } from "@/lib/client";
 import { MODE_INFO, UI_MODES } from "@/lib/modes";
 import { CONCISE_LABELS, PREFERENCE_LABELS, type ConciseMode, type PermissionSet, type Preference, type Settings } from "@/lib/types";
+import { LimitResets } from "@/components/limit-resets";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -34,10 +35,10 @@ function KeepRunning({ st, patch, notify }: { st: Settings; patch: (p: Partial<S
         <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={st.keepAwake} onChange={(e) => patch({ keepAwake: e.target.checked })} />
         <span>
           <span className="font-medium text-ink">Keep this Mac awake while agents work</span>
-          <span className="block text-[12px] text-ink-3">Holds macOS&apos;s own caffeinate while any step runs or waits, and lets go when the run ends. {d?.awake ? "Holding it now." : ""}</span>
+          <span className="block text-[13px] text-ink-3">Holds macOS&apos;s own caffeinate while any step runs or waits, and lets go when the run ends. {d?.awake ? "Holding it now." : ""}</span>
         </span>
       </label>
-      <p className="text-[12.5px] text-ink-2">
+      <p className="text-[13px] text-ink-2">
         {d?.lidSleepOff
           ? "Closing the lid won't sleep this Mac: macOS sleep is turned off (pmset disablesleep). Keep it ventilated, not in a bag."
           : "Closing the lid still sleeps this Mac, which stops the agents. To keep going with the lid closed, plug in an external display, or turn macOS sleep off yourself in Terminal with sudo pmset -a disablesleep 1 (undo with 0)."}
@@ -65,7 +66,7 @@ function KeepRunning({ st, patch, notify }: { st: Settings; patch: (p: Partial<S
         </div>
       </Field>
       {d && (d.waitingForNetwork > 0 || !d.online || d.lastJoin) && (
-        <p className="text-[12.5px] text-ink-2" aria-live="polite">
+        <p className="text-[13px] text-ink-2" aria-live="polite">
           {!d.online ? "Offline right now. " : ""}
           {d.waitingForNetwork ? `${d.waitingForNetwork} step${d.waitingForNetwork === 1 ? "" : "s"} waiting for the network. ` : ""}
           {d.lastJoin ? `Last switch to ${d.lastJoin.network}: ${d.lastJoin.ok ? "joined" : d.lastJoin.message}.` : ""}
@@ -75,11 +76,14 @@ function KeepRunning({ st, patch, notify }: { st: Settings; patch: (p: Partial<S
   );
 }
 
+type Tab = "general" | "agents" | "mac" | "data";
+
 export function SettingsView() {
   const s = useApi<{ settings: Settings }>("/api/settings");
   const sys = useApi<{ os: string; shell: string; node: string; git: string | null; dataDir: string; cpus: number; memoryGb: number; bind: string }>("/api/system");
   const audit = useApi<{ entries: { id: number; at: string; action: string; detail: string }[] }>("/api/audit");
   const { agents, settings, patchSettings } = useWorkspace();
+  const [tab, setTab] = useState<Tab>("general");
   const [theme, setTheme] = useTheme();
   const [toast, setToast] = useState<string | null>(null);
   const [reset, setReset] = useState(false);
@@ -101,20 +105,25 @@ export function SettingsView() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <PageHeader title="Settings" pixel="Settings" heading="Settings on this computer" sub="Kept in SQLite in ~/.nexus. API keys and sign-in tokens are never stored there." />
+      <Segmented<Tab> label="Settings section" value={tab} onChange={setTab} options={[{ value: "general", label: "General" }, { value: "agents", label: "Agents" }, { value: "mac", label: "This Mac" }, { value: "data", label: "Data" }]} />
       {!st ? (
         <Spinner />
       ) : (
         <>
-          <Section title="Mode">
+          {tab === "general" && <Section title="Mode">
             <Segmented label="Mode" value={settings?.mode ?? "beginner"} onChange={(mode) => patchSettings({ mode }).catch((e: Error) => setToast(e.message))} options={UI_MODES.map((m) => ({ value: m, label: MODE_INFO[m].label }))} />
             <p className="text-[13px] text-ink-2">{MODE_INFO[settings?.mode ?? "beginner"].body}</p>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => patchSettings({ onboarded: false }).catch((e: Error) => setToast(e.message))}>Answer the first questions again</Button>
               <Button onClick={() => patchSettings({ toured: [] }).then(() => setToast("The tour opens on Home.")).catch((e: Error) => setToast(e.message))}>Show tours again</Button>
             </div>
-          </Section>
+          </Section>}
 
-          <Section title="Runtime">
+          {tab === "agents" && <Section title="Usage limit resets">
+            <LimitResets />
+          </Section>}
+
+          {tab === "agents" && <Section title="Models and speed">
             <Field label={`Parallel sessions: ${st.concurrency}`} htmlFor="conc" hint="Extra sessions wait in a queue. Each agent session uses CPU and memory on this machine.">
               <input id="conc" type="range" min={1} max={8} value={st.concurrency} onChange={(e) => patch({ concurrency: Number(e.target.value) })} className="accent-[var(--accent)]" />
             </Field>
@@ -145,24 +154,32 @@ export function SettingsView() {
                 options={[{ value: "", label: "Picked for each job", hint: "First in Codex's list" }, ...codexModels.map((m) => ({ value: m.id, label: m.label, hint: m.description }))]}
               />
             </Field>
+            <details>
+              <summary className="cursor-pointer text-[14px] text-ink-2">Advanced</summary>
+              <div className="mt-3 flex flex-col gap-4">
             <label className="flex items-start gap-2.5 text-[13px]">
               <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={st.projectMap} onChange={(e) => patch({ projectMap: e.target.checked })} />
               <span>
                 <span className="font-medium text-ink">Project map for agents</span>
-                <span className="block text-[12px] text-ink-3">Before each session Nexus writes NEXUS_MAP.md (every file, its size and what it defines) into the session&apos;s worktree and tells the agent to read it first instead of exploring folders. Kept out of git, so it never appears in a diff.</span>
+                <span className="block text-[13px] text-ink-3">Before each session Nexus writes NEXUS_MAP.md (every file, its size and what it defines) into the session&apos;s worktree and tells the agent to read it first instead of exploring folders. Kept out of git, so it never appears in a diff.</span>
               </span>
             </label>
             <label className="flex items-start gap-2.5 text-[13px]">
               <input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={st.leanContext} onChange={(e) => patch({ leanContext: e.target.checked })} />
               <span>
                 <span className="font-medium text-ink">Lean context for Claude Code</span>
-                <span className="block text-[12px] text-ink-3">Starts each step without your MCP servers, plugins and skills, which Claude Code otherwise sends on every call. Your project&apos;s own .mcp.json still loads, and steps that picked skills keep them. In our test it used about two thirds fewer tokens.</span>
+                <span className="block text-[13px] text-ink-3">Starts each step without your MCP servers, plugins and skills, which Claude Code otherwise sends on every call. Your project&apos;s own .mcp.json still loads, and steps that picked skills keep them. In our test it used about two thirds fewer tokens.</span>
               </span>
             </label>
-            <KeepRunning st={st} patch={patch} notify={setToast} />
-          </Section>
+              </div>
+            </details>
+          </Section>}
 
-          <Section title="Default permissions for new sessions">
+          {tab === "mac" && <Section title="Keep going">
+            <KeepRunning st={st} patch={patch} notify={setToast} />
+          </Section>}
+
+          {tab === "agents" && <Section title="Default permissions for new sessions">
             {(
               [
                 ["editFiles", "Edit project files"],
@@ -176,10 +193,10 @@ export function SettingsView() {
                 {label}
               </label>
             ))}
-            <p className="text-[12px] text-ink-3">Always blocked: work outside the project folder, push, deploy, rewriting git history. Read-only planners and reviewers never edit.</p>
-          </Section>
+            <p className="text-[13px] text-ink-3">Always blocked: work outside the project folder, push, deploy, rewriting git history. Read-only planners and reviewers never edit.</p>
+          </Section>}
 
-          <Section title="Preferences">
+          {tab === "general" && <Section title="Preferences">
             <div className="flex flex-col gap-1.5">
               <span className="text-[13px] font-medium text-ink-2">Output style</span>
               <Segmented<ConciseMode> size="sm" label="Output style" value={st.defaultConcise} onChange={(v) => patch({ defaultConcise: v })} options={(Object.keys(CONCISE_LABELS) as ConciseMode[]).map((c) => ({ value: c, label: CONCISE_LABELS[c] }))} />
@@ -202,11 +219,11 @@ export function SettingsView() {
                 ]}
               />
             </div>
-          </Section>
+          </Section>}
         </>
       )}
 
-      <Section title="This machine and security">
+      {tab === "mac" && <Section title="This machine and security">
         {sys.data ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
             <dt className="text-ink-3">System</dt>
@@ -233,9 +250,9 @@ export function SettingsView() {
           <li className="flex gap-2"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-ok" aria-hidden />Only allowlisted programs run, with argument arrays and no shell.</li>
           <li className="flex gap-2"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-ok" aria-hidden />Logs, events and the audit trail redact keys, tokens and email addresses.</li>
         </ul>
-      </Section>
+      </Section>}
 
-      <Section title="Local data">
+      {tab === "data" && <Section title="Local data">
         <div className="flex flex-wrap gap-2">
           <a href="/api/data/export" className="inline-flex h-9 items-center gap-2 rounded-[var(--radius-control)] border border-line px-3 text-sm hover:bg-surface-2">
             <Download size={15} aria-hidden /> Export Nexus data
@@ -246,11 +263,11 @@ export function SettingsView() {
         </div>
         <details>
           <summary className="cursor-pointer text-[13px] text-ink-2">Audit log ({audit.data?.entries.length ?? 0})</summary>
-          <pre className="term mt-2 max-h-72 overflow-auto rounded border border-line p-2 text-[11px] whitespace-pre-wrap text-ink-2">
+          <pre className="term mt-2 max-h-72 overflow-auto rounded border border-line p-2 text-[13px] whitespace-pre-wrap text-ink-2">
             {audit.data?.entries.map((e) => `${e.at.slice(0, 19).replace("T", " ")}  ${e.action.padEnd(18)} ${e.detail}`).join("\n") || "Empty."}
           </pre>
         </details>
-      </Section>
+      </Section>}
 
       <Dialog
         open={reset}

@@ -39,7 +39,7 @@ export function PatchView({ patch, file }: { patch: string; file: string | null 
   return (
     <div className="term overflow-x-auto rounded-[var(--radius-control)] border border-line">
       {shown.map((c) => (
-        <pre key={c.path} className="min-w-max border-b border-line px-3 py-2 text-[12px] last:border-0">
+        <pre key={c.path} className="min-w-max border-b border-line px-3 py-2 text-[13px] last:border-0">
           {c.lines.map((l, i) => (
             <div key={i} className={cx(l.startsWith("+") && !l.startsWith("+++") && "diff-add", l.startsWith("-") && !l.startsWith("---") && "diff-del", l.startsWith("@@") && "diff-hunk", (l.startsWith("diff ") || l.startsWith("index ")) && "text-ink-3")}>
               {l || " "}
@@ -63,7 +63,7 @@ function ProofBox({ sessionId, onFile }: { sessionId: string; onFile: (f: string
       off = true;
     };
   }, [sessionId]);
-  if (err) return <p className="text-[12.5px] text-bad">Proof checks failed: {err}</p>;
+  if (err) return <p className="text-[13px] text-bad">Proof checks failed: {err}</p>;
   if (!proof) return <Wait kind="scan" small label="Checking the agent's claims" />;
   const extra = npm && npm !== "busy" ? npm.items : [];
   const items = [...proof.items, ...extra];
@@ -72,7 +72,7 @@ function ProofBox({ sessionId, onFile }: { sessionId: string; onFile: (f: string
     <li key={n} className="text-[13px]">
       <span className={i.level === "bad" ? "text-bad" : "text-warn"}>{i.text}</span>
       {i.file && (
-        <button type="button" className="ml-1.5 font-mono text-[12px] break-all text-ink-2 underline underline-offset-2" onClick={() => onFile(i.file!)}>
+        <button type="button" className="ml-1.5 font-mono text-[13px] break-all text-ink-2 underline underline-offset-2" onClick={() => onFile(i.file!)}>
           {i.file}
           {i.line ? `:${i.line}` : ""}
         </button>
@@ -88,17 +88,17 @@ function ProofBox({ sessionId, onFile }: { sessionId: string; onFile: (f: string
       {items.length > 0 && <ul className="mt-1 flex flex-col gap-0.5">{items.slice(0, 4).map(row)}</ul>}
       {items.length > 4 && (
         <details className="mt-1">
-          <summary className="cursor-pointer text-[12.5px] text-ink-2">{items.length - 4} more</summary>
+          <summary className="cursor-pointer text-[13px] text-ink-2">{items.length - 4} more</summary>
           <ul className="mt-1 flex flex-col gap-0.5">{items.slice(4).map(row)}</ul>
         </details>
       )}
-      <p className="mt-1 text-[12.5px] text-ink-2">
+      <p className="mt-1 text-[13px] text-ink-2">
         {proof.evidence.length ? `Test run seen: ${proof.evidence[0]}.` : "Nexus saw no test run."} These are pattern checks, not proof the code is right.
         {proof.truncated ? " The diff was cut off, so some files were not checked." : ""}
       </p>
       {proof.newPackages.length > 0 &&
         (npm && npm !== "busy" ? (
-          <p className="mt-1 text-[12.5px] text-ink-2">Checked {npm.checked} of {proof.newPackages.length} new packages on npm.</p>
+          <p className="mt-1 text-[13px] text-ink-2">Checked {npm.checked} of {proof.newPackages.length} new packages on npm.</p>
         ) : (
           <Button
             size="sm"
@@ -228,7 +228,7 @@ export function ReviewChanges({
         title={
           <div>
             <h2 className="text-[16px] font-semibold">Review changes from {s.title}</h2>
-            <p className="font-mono text-[12px] text-ink-3">
+            <p className="font-mono text-[13px] text-ink-3">
               {diff?.isolated ? `Worktree ${tidyPath(s.cwd)} on ${diff.branch}, compared with ${diff.base?.slice(0, 8)}` : `Folder ${tidyPath(s.cwd)} compared with ${s.baseRef?.slice(0, 8) ?? "HEAD"}`}
             </p>
           </div>
@@ -236,7 +236,7 @@ export function ReviewChanges({
         footer={
           files.length ? (
             <div className="flex flex-wrap items-center justify-end gap-2">
-              {err && <p className="mr-auto max-w-sm text-[12.5px] text-bad whitespace-pre-wrap">{err}</p>}
+              {err && <p className="mr-auto max-w-sm text-[13px] text-bad whitespace-pre-wrap">{err}</p>}
               <Button onClick={() => setFriend(true)}>
                 <Users size={14} aria-hidden /> Ask a friend
               </Button>
@@ -265,12 +265,12 @@ export function ReviewChanges({
                   ? `${outside.length} of ${remaining.length} files look outside the task${canApply ? ", so they start unchecked" : ""}.`
                   : `${remaining.length} file${remaining.length === 1 ? "" : "s"} changed. Nothing looks outside the task.`}
               </p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-ink-2">
+              <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-ink-2">
                 <Sparkles size={13} aria-hidden className="shrink-0" />
                 {thinking ? "Writing a summary of each file with the local model…" : engine?.kind === "local-model" ? `Summaries by ${engine.model} on Ollama. Other checks come from the diff.` : (review.note ?? "Checks come from the diff.")}
               </p>
-              {doubts.length > 0 && <p className="mt-0.5 text-[12.5px] text-ink-2">The local model doubts {doubts.length} more. Check {doubts.length === 1 ? "it" : "them"} before you apply; {doubts.length === 1 ? "it stays" : "they stay"} checked.</p>}
-              {applied.size > 0 && <p className="mt-0.5 text-[12.5px] text-ink-2">{applied.size} already applied to {projectName}.</p>}
+              {doubts.length > 0 && <p className="mt-0.5 text-[13px] text-ink-2">The local model doubts {doubts.length} more. Check {doubts.length === 1 ? "it" : "them"} before you apply; {doubts.length === 1 ? "it stays" : "they stay"} checked.</p>}
+              {applied.size > 0 && <p className="mt-0.5 text-[13px] text-ink-2">{applied.size} already applied to {projectName}.</p>}
             </div>
 
             <ProofBox sessionId={s.id} onFile={setFile} />
@@ -292,16 +292,16 @@ export function ReviewChanges({
                         />
                       )}
                       <button type="button" onClick={() => setFile(file === f.path ? null : f.path)} className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={file === f.path}>
-                        <span className={cx("w-16 shrink-0 font-mono text-[12px]", f.status === "added" ? "text-ok" : f.status === "deleted" ? "text-bad" : "text-warn")}>{done ? "applied" : f.status}</span>
+                        <span className={cx("w-16 shrink-0 font-mono text-[13px]", f.status === "added" ? "text-ok" : f.status === "deleted" ? "text-bad" : "text-warn")}>{done ? "applied" : f.status}</span>
                         <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink">{f.path}</span>
-                        <span className="shrink-0 font-mono text-[12px] text-ok">+{f.additions}</span>
-                        <span className="shrink-0 font-mono text-[12px] text-bad">-{f.deletions}</span>
+                        <span className="shrink-0 font-mono text-[13px] text-ok">+{f.additions}</span>
+                        <span className="shrink-0 font-mono text-[13px] text-bad">-{f.deletions}</span>
                       </button>
                     </div>
                     {(f.summary || f.flags.length > 0) && (
                       <div className={cx("mt-1 flex flex-wrap items-center gap-1.5", canApply && "pl-[26px]")}>
                         {f.flags.map((x) => (
-                          <span key={x.kind} className={cx("rounded-full border px-2 py-0.5 text-[12px]", x.kind === "deleted" ? "border-bad/50 text-bad" : x.kind === "unrelated" ? "border-line-strong text-ink-2" : "border-warn/50 text-warn")}>
+                          <span key={x.kind} className={cx("rounded-full border px-2 py-0.5 text-[13px]", x.kind === "deleted" ? "border-bad/50 text-bad" : x.kind === "unrelated" ? "border-line-strong text-ink-2" : "border-warn/50 text-warn")}>
                             {x.text}
                           </span>
                         ))}
@@ -313,7 +313,7 @@ export function ReviewChanges({
               })}
             </ul>
             <PatchView patch={diff.patch} file={file} />
-            {diff.truncated && <p className="text-[12px] text-warn">The diff is large and was cut off. Open the worktree to see everything.</p>}
+            {diff.truncated && <p className="text-[13px] text-warn">The diff is large and was cut off. Open the worktree to see everything.</p>}
           </div>
         )}
       </Drawer>

@@ -120,7 +120,7 @@ export function Picker({
     }
   };
 
-  const h = size === "sm" ? "h-8 text-[12.5px]" : size === "lg" ? "h-12 text-[15px]" : "h-10 text-[14px]";
+  const h = size === "sm" ? "h-8 text-[13px]" : size === "lg" ? "h-12 text-[15px]" : "h-10 text-[14px]";
 
   return (
     <>
@@ -203,7 +203,7 @@ export function Picker({
                     <span className="grid size-4 shrink-0 place-items-center">{sel && <Check size={15} className="text-ok" aria-hidden />}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] text-ink">{o.label}</span>
-                      {o.hint && <span className="block truncate font-mono text-[12px] text-ink-3">{o.hint}</span>}
+                      {o.hint && <span className="block truncate font-mono text-[13px] text-ink-3">{o.hint}</span>}
                     </span>
                   </li>
                 );
