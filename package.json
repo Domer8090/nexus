@@ -1,7 +1,10 @@
 {
   "name": "nexus",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
+  "bin": {
+    "nexus": "bin/nexus.mjs"
+  },
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3000",
     "build": "next build",
@@ -10,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dmg": "bash desktop/build.sh",
-    "app": "next build && next start -H 127.0.0.1 -p 3000"
+    "app": "next build && next start -H 127.0.0.1 -p 3000",
+    "nexus": "node bin/nexus.mjs"
   },
   "dependencies": {
     "@types/qrcode": "^1.5.6",

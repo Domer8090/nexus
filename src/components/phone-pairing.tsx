@@ -6,7 +6,7 @@ import { Button, Dialog } from "./ui";
 import { api, useApi } from "@/lib/client";
 
 type Phone = { id: string; name: string; pairedAt: string; lastSeen: string | null };
-type Data = { phones: Phone[]; addresses: { lan: string[]; tailscale: string[] }; tailscale: { installed: boolean; ip: string | null }; gateway: { running: boolean; port: number; error: string | null } };
+type Data = { phones: Phone[]; addresses: { lan: string[]; tailscale: string[] }; tailscale: { installed: boolean; ip: string | null }; gateway: { running: boolean; port: number; error: string | null; relay: { connected: boolean; error: string | null } } };
 type Pair = { link: string; svg: string; hosts: string[]; id: string };
 
 const ago = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null);
@@ -63,11 +63,9 @@ export function PhonePairing() {
         </Button>
         {data && (
           <p className="text-[13px] text-ink-3">
-            {data.tailscale.ip
-              ? `Works on this Wi-Fi and anywhere through Tailscale (${data.tailscale.ip}).`
-              : data.tailscale.installed
-                ? "Works on this Wi-Fi. Sign in to Tailscale on both to use it away from home."
-                : "Works on this Wi-Fi. To use it away from home, install Tailscale (free) on this Mac and your phone."}
+            {data.gateway.relay.connected
+              ? "Works anywhere: straight over this Wi-Fi, and through an encrypted relay on any other network. Keep the Mac awake with Nexus open."
+              : "Works on this Wi-Fi. The relay for other networks is connecting…"}
           </p>
         )}
       </div>

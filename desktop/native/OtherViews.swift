@@ -124,7 +124,7 @@ struct SettingsView: View {
       } header: {
         Text("Nexus for iPhone")
       } footer: {
-        Text("Watch runs, message agents, review and apply changes from your phone. Same Wi-Fi works as is; away from home, install Tailscale on both.")
+        Text("Watch runs, message agents, review and apply changes from your phone. On this Wi-Fi it connects straight to the Mac; anywhere else through an encrypted relay. Keep the Mac awake with Nexus open.")
       }
       Section("Data") {
         LabeledContent("Stored in", value: "~/.nexus")
@@ -275,6 +275,45 @@ struct ClassicView: View {
   }
 }
 
+/// One web view for the whole app, so menu commands can move it to a screen.
+@MainActor
+final class Web {
+  static let shared = Web()
+  let view: WKWebView
+  let coordinator = WebView.Coordinator()
+
+  private init() {
+    let conf = WKWebViewConfiguration()
+    conf.websiteDataStore = .default()
+    view = WKWebView(frame: NSRect(x: 0, y: 0, width: 1200, height: 800), configuration: conf)
+    view.navigationDelegate = coordinator
+    view.uiDelegate = coordinator
+    view.allowsMagnification = true
+    view.allowsBackForwardNavigationGestures = true
+    view.setValue(false, forKey: "drawsBackground")
+  }
+
+  /// Opens a Nexus screen, such as "/" or "/settings".
+  func go(_ path: String) {
+    guard let base = Engine.shared.base, let u = URL(string: path, relativeTo: base) else { return }
+    if view.url == nil || view.url?.host != u.host { view.load(URLRequest(url: u)) } else {
+      view.evaluateJavaScript("window.location.assign(\(String(reflecting: u.absoluteString)))")
+    }
+  }
+
+  func reload() { view.reload() }
+}
+
+/// Our own Nexus interface, filling the window: the same screens as the web app.
+struct NexusWeb: NSViewRepresentable {
+  func makeNSView(context: Context) -> WKWebView {
+    let w = Web.shared.view
+    if w.url == nil { Web.shared.go("/") }
+    return w
+  }
+  func updateNSView(_ v: WKWebView, context: Context) {}
+}
+
 struct WebView: NSViewRepresentable {
   let url: URL
   func makeCoordinator() -> Coordinator { Coordinator() }
@@ -291,16 +330,37 @@ struct WebView: NSViewRepresentable {
   }
   func updateNSView(_ v: WKWebView, context: Context) {}
 
-  final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+  final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+    // Files the page offers (the help file, exports) are saved where the person picks.
+    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+      if a.shouldPerformDownload { return decisionHandler(.download, preferences) }
+      if let u = a.request.url, a.navigationType == .linkActivated, u.host != w.url?.host, u.scheme != "blob" { NSWorkspace.shared.open(u); return decisionHandler(.cancel, preferences) }
+      decisionHandler(.allow, preferences)
+    }
+    func webView(_ w: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+      decisionHandler(r.canShowMIMEType ? .allow : .download)
+    }
+    func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
+    func webView(_ w: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self }
+    func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String, completionHandler: @escaping (URL?) -> Void) {
+      let p = NSSavePanel()
+      p.nameFieldStringValue = name
+      completionHandler(p.runModal() == .OK ? p.url : nil)
+    }
+    // <input type=file>: screenshots for a task, a friend's reply file.
+    func webView(_ w: WKWebView, runOpenPanelWith o: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+      let p = NSOpenPanel()
+      p.allowsMultipleSelection = o.allowsMultipleSelection
+      p.canChooseDirectories = o.allowsDirectories
+      completionHandler(p.runModal() == .OK ? p.urls : nil)
+    }
     func webView(_ w: WKWebView, didFail n: WKNavigation!, withError e: Error) { FileHandle.standardError.write("web fail: \(e)\n".data(using: .utf8)!) }
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { FileHandle.standardError.write("web provisional fail: \(e)\n".data(using: .utf8)!) }
-    // Links to other sites open in the browser.
-    func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-      if let u = a.request.url, a.navigationType == .linkActivated, u.host != w.url?.host { NSWorkspace.shared.open(u); return decisionHandler(.cancel) }
-      decisionHandler(.allow)
-    }
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-      if let u = a.request.url { NSWorkspace.shared.open(u) }
+      // target=_blank: our own screens stay in the window, other sites open in the browser.
+      if let u = a.request.url {
+        if u.host == w.url?.host { w.load(URLRequest(url: u)) } else { NSWorkspace.shared.open(u) }
+      }
       return nil
     }
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {

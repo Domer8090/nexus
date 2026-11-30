@@ -1,60 +1,131 @@
 import PhotosUI
 import SwiftUI
 
-/// Home: every run on the Mac, newest first, and one button to start a task.
+/// Home: where the Mac's agents stand, one button to start a task, and every run, newest first.
 struct RunsView: View {
   @Environment(PhoneStore.self) private var store
   @State private var composing = false
   @State private var settings = false
 
+  private func count(_ s: RunState...) -> Int { store.runs.filter { s.contains($0.state) }.count }
+
   var body: some View {
     NavigationStack {
-      List {
-        if let e = store.error {
-          Label(e, systemImage: "wifi.exclamationmark").font(.callout).foregroundStyle(.orange)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 18) {
+          header
+          HStack(spacing: 8) {
+            Stat(n: count(.working, .waiting), label: "Working", tint: NX.accent)
+            Stat(n: count(.failed), label: "Needs you", tint: NX.bad)
+            Stat(n: count(.done), label: "To review", tint: NX.ok)
+          }
+          Button { composing = true } label: { Label("New task", systemImage: "plus") }.buttonStyle(PrimaryButton())
+          if let e = store.error {
+            Panel {
+              VStack(alignment: .leading, spacing: 10) {
+                Label(e, systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(NX.warn)
+                Button("Pair again") { store.unpair() }.font(.system(.footnote, design: .monospaced).weight(.semibold)).tint(NX.accent)
+              }
+            }
+          }
+          VStack(alignment: .leading, spacing: 8) {
+            Label2("Runs")
+            if store.loaded && store.runs.isEmpty {
+              Panel {
+                VStack(alignment: .leading, spacing: 6) {
+                  Text("No runs yet").font(.headline).foregroundStyle(NX.ink)
+                  Text("Start a task and your Mac's agents get to work. You can talk to them here while they do.").font(.footnote).foregroundStyle(NX.ink2)
+                }
+              }
+            } else if !store.loaded {
+              Panel { HStack { ProgressView().tint(NX.ink2); Text("Connecting to your Mac…").font(.footnote).foregroundStyle(NX.ink2) } }
+            }
+            ForEach(store.runs) { w in
+              NavigationLink(value: w.id) { RunCard(w: w) }.buttonStyle(.plain)
+            }
+          }
         }
-        if store.loaded && store.runs.isEmpty {
-          ContentUnavailableView("No runs yet", systemImage: "sparkles", description: Text("Start a task and your Mac's agents get to work."))
-        }
-        ForEach(store.runs) { w in
-          NavigationLink(value: w.id) { RunRow(w: w) }
-        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 30)
       }
-      .listStyle(.insetGrouped)
-      .navigationTitle(store.macName.isEmpty ? "Nexus" : store.macName)
-      .navigationDestination(for: String.self) { RunDetail(id: $0) }
       .refreshable { await store.refresh() }
-      .overlay { if !store.loaded { ProgressView("Connecting to your Mac…") } }
-      .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
-          Button { settings = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Pairing")
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-          Button { composing = true } label: { Label("New task", systemImage: "square.and.pencil") }
-        }
-      }
+      .background(NX.canvas.ignoresSafeArea())
+      .navigationDestination(for: String.self) { RunDetail(id: $0) }
+      .toolbar(.hidden, for: .navigationBar)
       .sheet(isPresented: $composing) { NewTaskSheet() }
-      .confirmationDialog("Paired with \(store.macName)", isPresented: $settings, titleVisibility: .visible) {
-        Button("Unpair this phone", role: .destructive) { store.unpair() }
-      } message: {
-        Text("Unpairing removes the key from this phone. Remove it on the Mac too, in Settings, Phone.")
-      }
+      .sheet(isPresented: $settings) { LinkSettings().presentationDetents([.medium]) }
     }
+  }
+
+  private var header: some View {
+    HStack(alignment: .center) {
+      VStack(alignment: .leading, spacing: 6) {
+        Wordmark()
+        HStack(spacing: 8) {
+          Text(store.macName.isEmpty ? "Your Mac" : store.macName).font(.system(size: 12, design: .monospaced)).foregroundStyle(NX.ink2)
+          if !store.route.isEmpty { Chip(text: store.route, tint: store.route == "Relay" ? NX.accent : NX.ok) }
+        }
+      }
+      Spacer()
+      Button { settings = true } label: {
+        Image(systemName: "slider.horizontal.3").font(.system(size: 16, weight: .medium)).foregroundStyle(NX.ink)
+          .frame(width: 40, height: 40).background(NX.surface, in: RoundedRectangle(cornerRadius: NX.radius))
+          .overlay(RoundedRectangle(cornerRadius: NX.radius).strokeBorder(NX.line))
+      }
+      .accessibilityLabel("Connection")
+    }
+    .padding(.top, 10)
   }
 }
 
-struct RunRow: View {
+private struct Stat: View {
+  let n: Int
+  let label: String
+  let tint: Color
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text("\(n)").font(.system(size: 24, weight: .semibold, design: .monospaced)).foregroundStyle(n > 0 ? tint : NX.ink3)
+      Text(label.uppercased()).font(.system(size: 10, weight: .medium, design: .monospaced)).tracking(0.6).foregroundStyle(NX.ink3)
+    }
+    .padding(12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(NX.surface, in: RoundedRectangle(cornerRadius: NX.radius))
+    .overlay(RoundedRectangle(cornerRadius: NX.radius).strokeBorder(NX.line))
+  }
+}
+
+struct RunCard: View {
   let w: Workflow
   var body: some View {
     let st = w.state
+    let steps = w.sessions ?? []
+    let agent = steps.first.map { agentName($0.agentId) } ?? ""
     HStack(spacing: 12) {
-      Image(systemName: st.icon).foregroundStyle(st.color).symbolEffect(.pulse, isActive: st == .working).font(.title3).frame(width: 26)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(w.name).lineLimit(2)
-        Text("\(st.rawValue) · \(ago(w.createdAt))").font(.caption).foregroundStyle(.secondary)
+      Rectangle().fill(st.tint).frame(width: 3).clipShape(RoundedRectangle(cornerRadius: 1))
+      VStack(alignment: .leading, spacing: 7) {
+        HStack {
+          Chip(text: st.rawValue, tint: st.tint, pulse: st == .working)
+          Spacer()
+          Text(ago(w.createdAt)).font(.system(size: 11, design: .monospaced)).foregroundStyle(NX.ink3)
+        }
+        Text(w.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(NX.ink).lineLimit(2).multilineTextAlignment(.leading)
+        Text([agent, steps.count > 1 ? "\(steps.count) steps" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+          .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(NX.ink2)
       }
+      Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(NX.ink3)
     }
-    .padding(.vertical, 2)
+    .padding(12)
+    .background(NX.surface, in: RoundedRectangle(cornerRadius: NX.radius))
+    .overlay(RoundedRectangle(cornerRadius: NX.radius).strokeBorder(NX.line))
+  }
+}
+
+func agentName(_ id: String) -> String {
+  switch id {
+  case "claude-code": return "Claude Code"
+  case "codex": return "Codex"
+  case "ollama": return "Ollama"
+  default: return id
   }
 }
 
@@ -64,6 +135,51 @@ func ago(_ iso: String) -> String {
   let f = RelativeDateTimeFormatter()
   f.unitsStyle = .abbreviated
   return f.localizedString(for: d, relativeTo: Date())
+}
+
+/// How the phone reaches the Mac, and unpairing.
+struct LinkSettings: View {
+  @Environment(PhoneStore.self) private var store
+  @Environment(\.dismiss) private var dismiss
+  @State private var mode = Link.shared.mode
+  @State private var confirm = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      Label2("Connection")
+      Picker("Connection", selection: $mode) {
+        Text("Automatic").tag("auto")
+        Text("Relay only").tag("relay")
+      }
+      .pickerStyle(.segmented)
+      .onChange(of: mode) { _, m in Link.shared.mode = m }
+      Text(mode == "relay"
+        ? "Always through the encrypted relay. Works on any network."
+        : "Straight to your Mac on the same Wi-Fi, and through the encrypted relay anywhere else. The relay sees only scrambled bytes.")
+        .font(.footnote).foregroundStyle(NX.ink2)
+      Panel {
+        HStack {
+          VStack(alignment: .leading, spacing: 3) {
+            Text(store.macName.isEmpty ? "Your Mac" : store.macName).font(.subheadline.weight(.semibold)).foregroundStyle(NX.ink)
+            Text(store.route.isEmpty ? "Not connected yet" : "Connected · \(store.route)").font(.system(size: 12, design: .monospaced)).foregroundStyle(NX.ink2)
+          }
+          Spacer()
+          Button("Unpair", role: .destructive) { confirm = true }.font(.system(.callout, design: .monospaced))
+        }
+      }
+      Spacer()
+    }
+    .padding(22)
+    .background(NX.canvas.ignoresSafeArea())
+    .confirmationDialog("Unpair this phone?", isPresented: $confirm, titleVisibility: .visible) {
+      Button("Unpair", role: .destructive) {
+        store.unpair()
+        dismiss()
+      }
+    } message: {
+      Text("This removes the key from this phone. Remove it on the Mac too, in Settings, Phone.")
+    }
+  }
 }
 
 /// A new task for the Mac's agents: words, a project, optional screenshots.
@@ -81,29 +197,55 @@ struct NewTaskSheet: View {
 
   var body: some View {
     NavigationStack {
-      Form {
-        Section {
-          TextField("What should change?", text: $text, axis: .vertical).lineLimit(4...10).focused($typing)
-        }
-        Section {
-          Picker("Project", selection: $projectId) {
-            ForEach(store.projects) { Text($0.name).tag($0.id) }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 18) {
+          VStack(alignment: .leading, spacing: 8) {
+            Label2("What should change?")
+            TextField("", text: $text, prompt: Text("Add a dark mode toggle to settings").foregroundStyle(NX.ink3), axis: .vertical)
+              .lineLimit(4...10).focused($typing).foregroundStyle(NX.ink)
+              .padding(12).background(NX.surface, in: RoundedRectangle(cornerRadius: NX.radius))
+              .overlay(RoundedRectangle(cornerRadius: NX.radius).strokeBorder(typing ? NX.accent : NX.lineStrong))
           }
-          Toggle("Plan only, don't edit files", isOn: $plan)
+          VStack(alignment: .leading, spacing: 8) {
+            Label2("Project")
+            Menu {
+              ForEach(store.projects) { p in Button(p.name) { projectId = p.id } }
+            } label: {
+              HStack {
+                Image(systemName: "folder").foregroundStyle(NX.ink2)
+                Text(store.projects.first { $0.id == projectId }?.name ?? "Choose a project").foregroundStyle(NX.ink)
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(NX.ink3)
+              }
+              .font(.system(.callout, design: .monospaced))
+              .padding(12).background(NX.surface, in: RoundedRectangle(cornerRadius: NX.radius))
+              .overlay(RoundedRectangle(cornerRadius: NX.radius).strokeBorder(NX.line))
+            }
+          }
+          VStack(alignment: .leading, spacing: 8) {
+            Label2("Mode")
+            Picker("Mode", selection: $plan) {
+              Text("Build").tag(false)
+              Text("Plan only").tag(true)
+            }
+            .pickerStyle(.segmented)
+          }
           PhotosPicker(selection: $picks, maxSelectionCount: 4, matching: .images) {
             Label(images.isEmpty ? "Add screenshots" : "\(images.count) screenshot\(images.count == 1 ? "" : "s") added", systemImage: "photo.on.rectangle")
           }
+          .buttonStyle(SecondaryButton())
+          if let error { Label(error, systemImage: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(NX.bad) }
+          Button(busy ? "Sending…" : "Start") { Task { await send() } }
+            .buttonStyle(PrimaryButton())
+            .disabled(busy || text.trimmingCharacters(in: .whitespaces).isEmpty || projectId.isEmpty)
+            .opacity(busy || text.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
         }
-        if let error { Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) } }
+        .padding(20)
       }
+      .background(NX.canvas.ignoresSafeArea())
       .navigationTitle("New task")
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-        ToolbarItem(placement: .confirmationAction) {
-          Button(busy ? "Sending…" : "Start") { Task { await send() } }.disabled(busy || text.trimmingCharacters(in: .whitespaces).isEmpty || projectId.isEmpty)
-        }
-      }
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.tint(NX.ink) } }
       .onAppear {
         if projectId.isEmpty { projectId = store.projects.first?.id ?? "" }
         typing = true

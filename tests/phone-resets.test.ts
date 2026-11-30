@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { open, phoneAllowed, seal, sign, signingText, verify } from "@/runtime/phone";
+import { open, phoneAllowed, relayTopic, seal, sign, signingText, verify } from "@/runtime/phone";
+import { mqttPackets, readPackets } from "@/runtime/mqtt";
 import { readScreen, screenText } from "@/runtime/agents/claude-resets";
 import { parseJson } from "@/runtime/quick";
 
@@ -44,6 +45,28 @@ describe("phone encryption", () => {
     box[20] ^= 1;
     expect(() => open(key, box)).toThrow();
     expect(() => open("cd".repeat(32), seal(key, Buffer.from("x")))).toThrow();
+  });
+});
+
+describe("relay", () => {
+  it("gives each key its own unguessable topic", () => {
+    expect(relayTopic(key)).toMatch(/^nexus\/[0-9a-f]{32}$/);
+    expect(relayTopic(key)).toBe(relayTopic(key));
+    expect(relayTopic("cd".repeat(32))).not.toBe(relayTopic(key));
+    expect(relayTopic(key)).not.toContain(key.slice(0, 8));
+  });
+
+  it("frames and reads MQTT packets, split across chunks", () => {
+    const big = new Uint8Array(300).fill(7);
+    const p = mqttPackets.publish("nexus/t/up", big);
+    expect(p[0]).toBe(0x30);
+    const half = readPackets(p.slice(0, 100));
+    expect(half.packets).toHaveLength(0);
+    const whole = readPackets(p);
+    expect(whole.packets).toHaveLength(1);
+    expect(whole.packets[0].type).toBe(3);
+    expect(whole.packets[0].body.length).toBe(2 + "nexus/t/up".length + 300);
+    expect(readPackets(new Uint8Array([0x20, 2, 0, 0, 0xd0, 0])).packets.map((x) => x.type)).toEqual([2, 13]);
   });
 });
 

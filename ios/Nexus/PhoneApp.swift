@@ -10,7 +10,7 @@ struct WorkflowResp: Decodable {
 }
 struct LogResp: Decodable { let events: [AgentEvent]; let session: Session }
 struct AskResp: Decodable { let session: Session }
-struct Hello: Decodable { let mac: String }
+struct Hello: Decodable { let mac: String; let hosts: [String]? }
 
 /// Everything the phone shows, refreshed every few seconds while the app is open.
 @MainActor @Observable
@@ -22,7 +22,10 @@ final class PhoneStore {
   var projects: [Project] = []
   var error: String?
   var loaded = false
+  /// "Wi-Fi" or "Relay": how the last request reached the Mac.
+  var route = ""
   private var states: [String: RunState] = [:]
+  private var hostsAsked = Date.distantPast
   private var poll: Task<Void, Never>?
 
   /// Pairs from a `nexus://pair?...` link (QR code, pasted, or tapped). Checks the Mac answers first.
@@ -32,6 +35,7 @@ final class PhoneStore {
     Link.shared.pairing = p
     do {
       let h = try await Link.shared.get("/phone/hello", as: Hello.self)
+      if let hs = h.hosts { Link.shared.updateHosts(hs) }
       // The request above remembered which address answered.
       Vault.save(Link.shared.pairing ?? p)
       macName = h.mac
@@ -74,6 +78,12 @@ final class PhoneStore {
       let w = try await Link.shared.get("/api/workflows", as: WorkflowsResp.self).workflows
       notifyChanges(w)
       runs = w.sorted { $0.createdAt > $1.createdAt }
+      route = Link.shared.route
+      // Over the relay, ask now and then for the Mac's current addresses, so the phone goes back to Wi-Fi when it can.
+      if route == "Relay", Date().timeIntervalSince(hostsAsked) > 60 {
+        hostsAsked = Date()
+        if let h = try? await Link.shared.get("/phone/hello", as: Hello.self), let hs = h.hosts { Link.shared.updateHosts(hs) }
+      }
       if projects.isEmpty { projects = (try? await Link.shared.get("/api/projects", as: ProjectsResp.self).projects) ?? [] }
       error = nil
     } catch {
@@ -100,6 +110,7 @@ final class PhoneStore {
 @main
 struct NexusPhone: App {
   @State private var store = PhoneStore.shared
+  @State private var pendingLink: String?
   @Environment(\.scenePhase) private var phase
 
   var body: some Scene {
@@ -108,9 +119,21 @@ struct NexusPhone: App {
         if store.paired { RunsView() } else { PairView() }
       }
       .environment(store)
+      .preferredColorScheme(.dark)
+      .tint(NX.accent)
       .onOpenURL { url in
-        // A link can only pair a phone that isn't paired yet; re-pairing is done on purpose from the gear menu.
-        if !store.paired { Task { _ = await store.pair(url.absoluteString) } }
+        // A link pairs straight away only when nothing is paired; otherwise the person confirms first.
+        if store.paired { pendingLink = url.absoluteString } else { Task { _ = await store.pair(url.absoluteString) } }
+      }
+      .alert("Pair with this Mac instead?", isPresented: Binding(get: { pendingLink != nil }, set: { if !$0 { pendingLink = nil } })) {
+        Button("Pair") {
+          let l = pendingLink ?? ""
+          pendingLink = nil
+          Task { _ = await store.pair(l) }
+        }
+        Button("Cancel", role: .cancel) { pendingLink = nil }
+      } message: {
+        Text("This replaces the Mac this phone is paired with now.")
       }
       .onChange(of: phase) { _, p in
         if p == .active { store.start() } else if p == .background { store.stop() }

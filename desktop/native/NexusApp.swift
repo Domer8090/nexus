@@ -5,6 +5,12 @@ import SwiftUI
 struct NexusApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
   @State private var store = Store.shared
+  /// Off: the window shows Nexus's own interface (the same screens as the web app). On: the SwiftUI screens.
+  @AppStorage("nexus.nativeScreens") private var native = false
+
+  private func open(_ path: String, _ route: Route) {
+    if native { store.route = route } else { Web.shared.go(path) }
+  }
 
   var body: some Scene {
     Window("Nexus", id: "main") {
@@ -15,21 +21,24 @@ struct NexusApp: App {
     .defaultSize(width: 1320, height: 860)
     .commands {
       CommandGroup(replacing: .newItem) {
-        Button("New Task") { store.route = .newTask }.keyboardShortcut("n")
+        Button("New Task") { open("/", .newTask) }.keyboardShortcut("n")
+      }
+      CommandGroup(replacing: .appSettings) {
+        Button("Settings…") { open("/settings", .settings) }.keyboardShortcut(",")
+        Button("Install Terminal Command…") { TerminalCommand.install() }
       }
       CommandGroup(after: .sidebar) {
-        Button("Runs") { if let r = store.runs.first { store.route = .run(r.id) } }.keyboardShortcut("1")
-        Button("Agents") { store.route = .agents }.keyboardShortcut("2")
-        Button("Classic View") { store.route = .classic }.keyboardShortcut("3")
+        Button("Home") { open("/", .newTask) }.keyboardShortcut("1")
+        Button("Runs") { if native, let r = store.runs.first { store.route = .run(r.id) } else { Web.shared.go("/runs") } }.keyboardShortcut("2")
+        Button("Agents") { open("/agents", .agents) }.keyboardShortcut("3")
+        Button("Advanced") { open("/advanced", .classic) }.keyboardShortcut("4")
         Divider()
-        Button("Refresh") { Task { await store.refresh(full: true) } }.keyboardShortcut("r")
+        Button("Reload") { if native { Task { await store.refresh(full: true) } } else { Web.shared.reload() } }.keyboardShortcut("r")
+        Toggle("Use Native Screens", isOn: $native)
       }
       CommandGroup(replacing: .help) {
         Button("Nexus on GitHub") { NSWorkspace.shared.open(URL(string: "https://github.com/Domer8090/nexus")!) }
       }
-    }
-    Settings {
-      SettingsView().environment(store).frame(width: 560, height: 520)
     }
   }
 }
@@ -37,6 +46,8 @@ struct NexusApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ n: Notification) {
     NSApp.setActivationPolicy(.regular)
+    // Nexus is dark by design, like the web app.
+    NSApp.appearance = NSAppearance(named: .darkAqua)
     Task { @MainActor in Store.shared.start() }
   }
 
@@ -62,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct RootView: View {
   @Environment(Store.self) private var store
+  @AppStorage("nexus.nativeScreens") private var native = false
 
   var body: some View {
     if let f = store.failure {
@@ -75,11 +87,14 @@ struct RootView: View {
     } else if !store.ready {
       VStack(spacing: 14) {
         ProgressView().controlSize(.large)
-        Text("Starting Nexus…").foregroundStyle(.secondary)
+        Text("Starting Nexus…").font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-    } else {
+      .background(Color.black)
+    } else if native {
       MainView()
+    } else {
+      NexusWeb().background(Color.black).ignoresSafeArea(edges: .bottom)
     }
   }
 }
@@ -208,4 +223,49 @@ func relative(_ iso: String) -> String {
   let f = RelativeDateTimeFormatter()
   f.unitsStyle = .abbreviated
   return f.localizedString(for: d, relativeTo: Date())
+}
+
+/// Puts a `nexus` command on the PATH: every agent's live output side by side in a terminal.
+/// It runs the app's own copy of bin/nexus.mjs with the app's bundled Node.
+enum TerminalCommand {
+  static func install() {
+    guard let res = Bundle.main.resourcePath, FileManager.default.fileExists(atPath: res + "/nexus.mjs") else {
+      return say("This copy of Nexus has no terminal command.", "Run it from the Nexus folder instead: node bin/nexus.mjs")
+    }
+    let node = FileManager.default.fileExists(atPath: res + "/node/bin/node") ? "\"\(res)/node/bin/node\"" : "node"
+    let script = "#!/bin/sh\n# Installed by Nexus.app. Remove this file to uninstall.\nexec \(node) \"\(res)/nexus.mjs\" \"$@\"\n"
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    // /usr/local/bin is on every Mac's PATH but is often not writable; ~/.local/bin needs no password.
+    let dirs = ["/usr/local/bin", home + "/.local/bin"]
+    for dir in dirs {
+      try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+      let file = dir + "/nexus"
+      if FileManager.default.fileExists(atPath: file), let old = try? String(contentsOfFile: file, encoding: .utf8), !old.contains("Installed by Nexus.app") { continue }
+      do {
+        try script.write(toFile: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file)
+      } catch { continue }
+      let path = ProcessInfo.processInfo.environment["PATH"] ?? ""
+      let onPath = dir == "/usr/local/bin" || path.split(separator: ":").contains(Substring(dir))
+      return say(
+        "Installed the nexus command.",
+        onPath
+          ? "Open a terminal and type: nexus\n\nYou see every agent working, side by side, the way its own CLI shows it. Type nexus help for more."
+          : "It is in \(dir), which your shell may not search yet. Add this line to ~/.zshrc, then open a new terminal and type nexus:\n\nexport PATH=\"$HOME/.local/bin:$PATH\"",
+        copy: onPath ? nil : "export PATH=\"$HOME/.local/bin:$PATH\"")
+    }
+    say("Couldn't install the nexus command.", "Nexus could not write to /usr/local/bin or ~/.local/bin.")
+  }
+
+  private static func say(_ title: String, _ text: String, copy: String? = nil) {
+    let a = NSAlert()
+    a.messageText = title
+    a.informativeText = text
+    a.addButton(withTitle: "OK")
+    if copy != nil { a.addButton(withTitle: "Copy Line") }
+    if a.runModal() == .alertSecondButtonReturn, let c = copy {
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(c, forType: .string)
+    }
+  }
 }
