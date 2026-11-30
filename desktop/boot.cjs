@@ -4,6 +4,8 @@ const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const fs = require("node:fs");
+const os = require("node:os");
 
 process.chdir(path.join(__dirname, "server"));
 process.env.NODE_ENV = "production";
@@ -37,6 +39,12 @@ const free = (port) =>
         r.resume();
         if (r.statusCode === 200) {
           console.log(`NEXUS_READY ${port} ${process.env.NEXUS_NATIVE_TOKEN}`);
+          // The `nexus` terminal command finds the engine here (only the port: the token stays with the app).
+          try {
+            const home = process.env.NEXUS_HOME?.trim() || path.join(os.homedir(), ".nexus");
+            fs.mkdirSync(home, { recursive: true });
+            fs.writeFileSync(path.join(home, "engine.json"), JSON.stringify({ port, pid: process.pid }));
+          } catch {}
           // Starts the iPhone gateway now if a phone is paired, so the phone works before any window opens.
           http.get({ host: "127.0.0.1", port, path: "/api/phone" }, (x) => x.resume()).on("error", () => {});
         }

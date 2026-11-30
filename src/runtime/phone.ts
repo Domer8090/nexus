@@ -4,6 +4,7 @@ import http from "node:http";
 import os from "node:os";
 import { audit } from "./audit";
 import { newId } from "./ids";
+import { MqttLink } from "./mqtt";
 import { run } from "./proc";
 import { getSettings, saveSettings } from "./settings";
 import type { PairedPhone } from "@/lib/types";
@@ -112,14 +113,14 @@ export async function startPairing(name: string): Promise<{ link: string; id: st
   const id = newId("phn");
   const { lan, tailscale } = await macAddresses();
   const hosts = [...lan, ...tailscale];
-  if (!hosts.length) throw new Error("This Mac isn't on a network a phone can reach. Join Wi-Fi, or start Tailscale.");
+  // No local address is fine: the phone then uses the relay only.
   // A code nobody scanned within 10 minutes is dropped, so stray keys don't pile up.
   const phones = ((getSettings().phones ?? []) as Stored[]).filter((p) => p.lastSeen || Date.now() - Date.parse(p.pairedAt) < 10 * 60_000);
   const entry: Stored = { id, name: name.slice(0, 60) || "iPhone", tokenHash: createHash("sha256").update(key).digest("hex"), pairedAt: new Date().toISOString(), lastSeen: null, key };
   saveSettings({ phones: [...phones, entry] as PairedPhone[] });
   ensureGateway();
   const mac = os.hostname().replace(/\.(local|lan|home|localdomain)$/i, "");
-  const link = `nexus://pair?id=${id}&key=${key}&port=${PHONE_PORT}&hosts=${hosts.join(",")}&mac=${encodeURIComponent(mac)}`;
+  const link = `nexus://pair?id=${id}&key=${key}&port=${PHONE_PORT}&hosts=${hosts.join(",")}&mac=${encodeURIComponent(mac)}&relay=1`;
   audit("phone.pair.start", id);
   return { link, id, hosts, port: PHONE_PORT };
 }
@@ -147,16 +148,57 @@ export async function tailscaleStatus(): Promise<{ installed: boolean; ip: strin
 
 // One gateway per process. Next can load this module once per route bundle (and again on hot
 // reload), so the server lives on globalThis, not in a module variable.
-type Gate = { server: http.Server | null; enginePort: number; error: string | null };
+type Gate = { server: http.Server | null; enginePort: number; error: string | null; relay: MqttLink | null; seen: Map<string, number> };
 const g = globalThis as unknown as { __nexusPhone?: Gate };
-const gate = (g.__nexusPhone ??= { server: null, enginePort: Number(process.env.PORT) || 3000, error: null });
+const gate = (g.__nexusPhone ??= { server: null, enginePort: Number(process.env.PORT) || 3000, error: null, relay: null, seen: new Map() });
+gate.seen ??= new Map();
 
-export const gatewayState = () => ({ running: !!gate.server?.listening, port: PHONE_PORT, error: gate.error });
+export const gatewayState = () => ({ running: !!gate.server?.listening, port: PHONE_PORT, error: gate.error, relay: { connected: !!gate.relay?.connected, error: gate.relay?.lastError ?? null } });
+
+/**
+ * The relay: for a phone that can't reach this Mac directly (cellular, another Wi-Fi), both sides
+ * meet on a public MQTT broker. Each phone has its own topic, derived from its pairing key, so it
+ * can't be guessed; every message is sealed with AES-256-GCM, so the broker sees only ciphertext.
+ * Exported for tests and kept in step with Relay.swift.
+ */
+export const relayTopic = (keyHex: string) => `nexus/${Buffer.from(hkdfSync("sha256", Buffer.from(keyHex, "hex"), Buffer.alloc(0), "nexus-relay-topic", 16)).toString("hex")}`;
+
+function ensureRelay() {
+  if (gate.relay) return gate.relay.resubscribe();
+  const link = new MqttLink(
+    () => ((getSettings().phones ?? []) as Stored[]).filter((p) => p.key).map((p) => `${relayTopic(p.key!)}/up`),
+    (m) => void onRelay(m.topic, m.payload).catch(() => {}),
+  );
+  gate.relay = link;
+  link.start();
+}
+
+/** One request from a phone through the relay. Old, repeated or unreadable messages are dropped. */
+async function onRelay(topic: string, payload: Uint8Array) {
+  const phones = (getSettings().phones ?? []) as Stored[];
+  const phone = phones.find((p) => p.key && `${relayTopic(p.key)}/up` === topic);
+  if (!phone?.key) return;
+  let req: { id: string; ts: number; method: string; path: string; body?: string };
+  try {
+    req = JSON.parse(open(phone.key, Buffer.from(payload)).toString("utf8"));
+  } catch {
+    return;
+  }
+  const now = Date.now();
+  if (typeof req.id !== "string" || Math.abs(now - req.ts) > MAX_SKEW || gate.seen.has(req.id)) return;
+  for (const [k, at] of gate.seen) if (now - at > MAX_SKEW * 2) gate.seen.delete(k);
+  gate.seen.set(req.id, now);
+  const r = await dispatch(phones, phone, req.method, req.path, Buffer.from(req.body ?? "", "utf8"));
+  const out = seal(phone.key, Buffer.from(JSON.stringify({ id: req.id, status: r.status, body: r.body.toString("utf8") })));
+  gate.relay?.publish(`${relayTopic(phone.key)}/dn`, out);
+}
 
 /** Starts the phone gateway once, if any phone is paired. `port` is the engine's own port. */
 export function ensureGateway(port?: number) {
   if (port) gate.enginePort = port;
-  if (gate.server || !(getSettings().phones ?? []).length) return;
+  if (!(getSettings().phones ?? []).length) return;
+  ensureRelay();
+  if (gate.server) return;
   // Requests go through `route`, so a hot-reloaded handler is picked up without a restart.
   const s = http.createServer((req, res) => route(req, res));
   s.on("error", (e: NodeJS.ErrnoException) => {
@@ -219,21 +261,32 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
     res.writeHead(code, { "content-type": "application/octet-stream", "x-nexus-sealed": "1", "cache-control": "no-store" });
     res.end(seal(key, data));
   };
-  const json = (code: number, o: unknown) => reply(code, Buffer.from(JSON.stringify(o)));
-  const first = !v.phone.lastSeen;
-  if (!v.phone.lastSeen || Date.now() - Date.parse(v.phone.lastSeen) > 60_000) {
-    saveSettings({ phones: phones.map((p) => (p.id === v.phone.id ? { ...p, lastSeen: new Date().toISOString() } : p)) as PairedPhone[] });
-    if (first) audit("phone.pair.done", v.phone.id);
+  const r = await dispatch(phones, v.phone, method, pathAndQuery, body);
+  reply(r.status, r.body);
+}
+
+/** What both the direct link and the relay do with a checked request from a phone. */
+async function dispatch(phones: Stored[], phone: Stored, method: string, pathAndQuery: string, body: Buffer): Promise<{ status: number; body: Buffer }> {
+  const json = (status: number, o: unknown) => ({ status, body: Buffer.from(JSON.stringify(o)) });
+  const first = !phone.lastSeen;
+  if (!phone.lastSeen || Date.now() - Date.parse(phone.lastSeen) > 60_000) {
+    saveSettings({ phones: phones.map((p) => (p.id === phone.id ? { ...p, lastSeen: new Date().toISOString() } : p)) as PairedPhone[] });
+    if (first) audit("phone.pair.done", phone.id);
   }
-  if (url.pathname === "/phone/hello") return json(200, { mac: os.hostname().replace(/\.(local|lan|home|localdomain)$/i, ""), phone: v.phone.name });
+  const url = new URL(pathAndQuery, "http://phone");
+  if (url.pathname === "/phone/hello") {
+    // Current addresses too: the Mac's Wi-Fi address can change, and the phone learns it here.
+    const { lan, tailscale } = await macAddresses();
+    return json(200, { mac: os.hostname().replace(/\.(local|lan|home|localdomain)$/i, ""), phone: phone.name, hosts: [...lan, ...tailscale] });
+  }
   if (!phoneAllowed(method, url.pathname)) return json(403, { error: { code: "phone_route", message: "The phone can't do that. Use Nexus on the Mac." } });
   const origin = `http://127.0.0.1:${gate.enginePort}`;
-  const r = await fetch(origin + pathAndQuery, {
+  const r = await fetch(origin + url.pathname + url.search, {
     method,
     headers: { "content-type": "application/json", origin, "x-nexus-via": "phone" },
     body: method === "GET" || method === "HEAD" ? undefined : new Uint8Array(body),
     redirect: "manual",
   }).catch(() => null);
   if (!r) return json(502, { error: { message: "The Nexus engine on the Mac didn't answer." } });
-  reply(r.status, Buffer.from(await r.arrayBuffer()));
+  return { status: r.status, body: Buffer.from(await r.arrayBuffer()) };
 }

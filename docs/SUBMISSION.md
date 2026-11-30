@@ -26,7 +26,8 @@ Two software engineers tried it and said it helped, but they wouldn't use it bec
 
 - **Free resets, automatically** (opt-in): Nexus spends one free Claude reset (through Claude Code's own reset screen) or Codex reset (through the Codex app server) when a step hits a limit, at most once per agent every 15 minutes.
 - **Fast, no local model**: messages reach a working Claude Code agent mid-run in about a second with no restart; explanations use the hackathon's Backboard credits, else Claude Haiku through your own sign-in (about 2 seconds).
-- **Nexus for iPhone**: pair by QR code, then watch runs, message agents, review and apply changes from anywhere (Wi-Fi or Tailscale). Requests are HMAC-signed and bodies AES-GCM encrypted.
+- **Nexus for iPhone**: pair by QR code, then watch runs, message agents, review and apply changes from anywhere: straight over Wi-Fi, or through an encrypted relay on any other network, with no account. Requests are HMAC-signed and bodies AES-GCM encrypted.
+- **A terminal view, too**: `nexus` shows every agent side by side the way each agent's own CLI shows it, and lets you message or stop the one in focus.
 
 ## How it meets the criteria
 
@@ -36,12 +37,12 @@ Two software engineers tried it and said it helped, but they wouldn't use it bec
 | Learning | Understand step: plain explanation, terms, three questions. **YOU:** what you learned |
 | Design | One flow: Understand, Ask, Replies. The friend needs no account or install |
 | Creativity | AI review usually adds another bot. Nexus makes it easy to bring in a person |
-| Functionality | Web, native Mac and iPhone apps on one engine; 119 automated tests; `docs/sample-help-file.html` |
+| Functionality | Web, native Mac and iPhone apps on one engine; 121 automated tests; a `nexus` terminal command; `docs/sample-help-file.html` |
 | Impact | Help can come from anyone with a browser. **YOU:** have two people try it and describe what happened |
 
 ## Tools and credits
 
-Next.js, React, Tailwind CSS, SwiftUI, CryptoKit, AVFoundation, qrcode, Tailscale (optional), GitHub Actions, Zod, lucide-react, react-markdown, Vitest, SQLite; Claude Code, Codex CLI and Ollama (llama3.2:3b) as agents and models; Skills CLI and skills.sh; public npm and GitHub APIs; the Backboard API (optional; off without a key). <!-- Internal: list Backboard only if it ran live. --> Home sky adapted from mosaic-prompt-template by Kedhareswer Naidu (MIT).
+Next.js, React, Tailwind CSS, SwiftUI, CryptoKit, AVFoundation, qrcode, MQTT over WebSocket (public EMQX/HiveMQ brokers as the relay), GitHub Actions, Zod, lucide-react, react-markdown, Vitest, SQLite; Claude Code, Codex CLI and Ollama (llama3.2:3b) as agents and models; Skills CLI and skills.sh; public npm and GitHub APIs; the Backboard API (optional; off without a key). <!-- Internal: list Backboard only if it ran live. --> Home sky adapted from mosaic-prompt-template by Kedhareswer Naidu (MIT).
 
 ## AI-use disclosure
 

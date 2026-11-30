@@ -5,43 +5,62 @@ import SwiftUI
 struct PairView: View {
   @Environment(PhoneStore.self) private var store
   @State private var scanning = false
+  @State private var pasting = false
   @State private var link = ""
   @State private var busy = false
   @State private var error: String?
 
   var body: some View {
-    NavigationStack {
-      ScrollView {
-      VStack(alignment: .leading, spacing: 22) {
-        VStack(alignment: .leading, spacing: 8) {
-          Text("Your agents, in your pocket").font(.largeTitle.bold())
-          Text("Nexus on your Mac does the work. Here you watch it, talk to the agents, and apply changes from anywhere.").foregroundStyle(.secondary)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 28) {
+        Wordmark().padding(.top, 8)
+        VStack(alignment: .leading, spacing: 10) {
+          Text("Your agents,\nin your pocket.").font(.system(size: 34, weight: .bold)).foregroundStyle(NX.ink)
+          Text("Nexus on your Mac does the work. From here you watch it, talk to the agents and apply their changes, from anywhere.")
+            .font(.callout).foregroundStyle(NX.ink2)
         }
-        Button { scanning = true } label: {
-          Label("Scan the code on your Mac", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity).padding(.vertical, 6)
+        VStack(spacing: 0) {
+          Step(n: 1, title: "Open Nexus on your Mac", text: "Settings, then Phone, then Pair a phone.")
+          Divider().overlay(NX.line)
+          Step(n: 2, title: "Scan the code", text: "It holds a key for this phone only. It never goes over the network.")
+          Divider().overlay(NX.line)
+          Step(n: 3, title: "Talk to your agents", text: "On your Wi-Fi it connects straight to the Mac. Away from it, through an encrypted relay.")
         }
-        .buttonStyle(.borderedProminent).controlSize(.large).disabled(busy)
-        VStack(alignment: .leading, spacing: 8) {
-          Text("Or paste the pairing link").font(.headline)
-          HStack {
-            TextField("nexus://pair?…", text: $link).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder).font(.callout.monospaced())
-            Button("Paste") { link = UIPasteboard.general.string ?? "" }.buttonStyle(.bordered)
+        .background(NX.surface, in: RoundedRectangle(cornerRadius: NX.radius))
+        .overlay(RoundedRectangle(cornerRadius: NX.radius).strokeBorder(NX.line))
+        VStack(spacing: 10) {
+          Button { scanning = true } label: { Label(busy ? "Connecting…" : "Scan the code", systemImage: "qrcode.viewfinder") }
+            .buttonStyle(PrimaryButton()).disabled(busy)
+          Button { pasting.toggle() } label: { Text("Paste a pairing link instead") }.buttonStyle(SecondaryButton())
+        }
+        if pasting {
+          VStack(alignment: .leading, spacing: 8) {
+            Label2("Pairing link")
+            HStack {
+              TextField("", text: $link, prompt: Text("nexus://pair?…").foregroundStyle(NX.ink3))
+                .font(.system(.callout, design: .monospaced)).foregroundStyle(NX.ink)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .padding(10).background(NX.surface, in: RoundedRectangle(cornerRadius: NX.radius))
+                .overlay(RoundedRectangle(cornerRadius: NX.radius).strokeBorder(NX.lineStrong))
+              Button("Paste") { link = UIPasteboard.general.string ?? "" }.font(.system(.callout, design: .monospaced)).tint(NX.accent)
+            }
+            Button(busy ? "Connecting…" : "Connect") { connect(link) }.buttonStyle(PrimaryButton()).disabled(busy || link.isEmpty)
           }
-          Button(busy ? "Connecting…" : "Connect") { connect(link) }.buttonStyle(.bordered).disabled(busy || link.isEmpty)
         }
-        if let error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.callout) }
-        Text("On the Mac: Nexus, Settings, Phone, Pair a phone. Away from home, install Tailscale on both.").font(.footnote).foregroundStyle(.secondary).padding(.top, 20)
-      }
-      .padding(24)
-      }
-      .scrollDismissesKeyboard(.interactively)
-      .sheet(isPresented: $scanning) {
-        Scanner { code in
-          scanning = false
-          connect(code)
+        if let error {
+          Label(error, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(NX.bad)
         }
-        .ignoresSafeArea()
       }
+      .padding(22)
+    }
+    .scrollDismissesKeyboard(.interactively)
+    .background(NX.canvas.ignoresSafeArea())
+    .sheet(isPresented: $scanning) {
+      Scanner { code in
+        scanning = false
+        connect(code)
+      }
+      .ignoresSafeArea()
     }
   }
 
@@ -55,7 +74,23 @@ struct PairView: View {
   }
 }
 
-/// Camera QR reader. Calls back once with the first Nexus code it sees.
+private struct Step: View {
+  let n: Int
+  let title: String
+  let text: String
+  var body: some View {
+    HStack(alignment: .top, spacing: 14) {
+      Text("0\(n)").font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(NX.accent).frame(width: 24, alignment: .leading)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(NX.ink)
+        Text(text).font(.footnote).foregroundStyle(NX.ink2)
+      }
+    }
+    .padding(14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
 struct Scanner: UIViewControllerRepresentable {
   let found: (String) -> Void
 

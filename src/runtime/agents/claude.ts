@@ -222,7 +222,7 @@ export const claudeAdapter: AgentAdapter = {
             sink.emit("status", "Updated its plan", { plan });
             continue;
           }
-          sink.emit("tool", `${b.name}${target ? `: ${short(target, 140)}` : ""}`, { tool: b.name, id: b.id, ...(typeof inp.command === "string" ? { test: isTestCommand(inp.command) } : {}) });
+          sink.emit("tool", `${b.name}${target ? `: ${short(target, 140)}` : ""}`, { tool: b.name, id: b.id, ...(target ? { target: String(target).slice(0, 1000) } : {}), ...(typeof inp.command === "string" ? { test: isTestCommand(inp.command) } : {}) });
           if (EDIT_TOOLS.has(b.name) && typeof (inp.file_path ?? inp.notebook_path) === "string") {
             sink.emit("file", String(inp.file_path ?? inp.notebook_path), { tool: b.name });
           }

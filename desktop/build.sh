@@ -21,6 +21,8 @@ rsync -a public/ "$RES/server/public/"
 # Nexus runs the Skills CLI as a program, so its files are not found by tracing imports.
 node desktop/copy-package.mjs skills "$RES/server"
 cp desktop/boot.cjs "$RES/boot.cjs"
+# The `nexus` terminal command (installed from the app menu).
+cp bin/nexus.mjs "$RES/nexus.mjs"
 if [ -n "${NEXUS_NODE:-}" ]; then
   # Only a self-contained binary can travel: Homebrew's node needs Homebrew's libraries.
   if otool -L "$NEXUS_NODE" | tail -n +2 | grep -v -E '^\s*(/usr/lib/|/System/)' | grep -q .; then
