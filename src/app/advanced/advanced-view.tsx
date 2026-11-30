@@ -312,6 +312,16 @@ function PaneInner({
     setTimeout(() => setMsg(null), 2500);
   };
 
+  const openTerminal = async () => {
+    try {
+      const r = await api<{ note?: string }>("/api/advanced/open", { body: { sessionId: s!.id } });
+      setMsg(r.note ?? "Opened Terminal.");
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setTimeout(() => setMsg(null), 6000);
+  };
+
   const copy = (text: string, ok: string) => act(() => navigator.clipboard.writeText(text), ok);
 
   if (!s)
@@ -379,7 +389,7 @@ function PaneInner({
           <IconBtn label={showPreview ? "Hide the app preview" : "Show the app preview"} onClick={() => setPreview(!showPreview)} active={showPreview}>
             <AppWindow size={15} />
           </IconBtn>
-          <IconBtn label="Open Terminal in this session's folder" onClick={() => act(() => api("/api/advanced/open", { body: { sessionId: s.id } }), "Opened Terminal.")}>
+          <IconBtn label={s.resume ? "Continue this chat in Terminal" : "Open Terminal in this session's folder"} onClick={() => openTerminal()}>
             <SquareTerminal size={15} />
           </IconBtn>
           <IconBtn label="Close pane" onClick={onClose}>
@@ -459,7 +469,7 @@ function PaneInner({
         {!lines && <div className="text-ink-3">{view === "raw" ? (s.agentId === "ollama" ? "Ollama runs as a local server, so there is no process output to show. Steps shows its stream." : "No raw output in memory. Nexus keeps it only while it runs, until it restarts.") : live ? <Wait kind={s.status === "queued" ? "queue" : "open"} small className="pt-8" label={s.status === "queued" ? "Waiting for its turn" : "Opening the project"} /> : "No output yet."}</div>}
         {live && <span className="cursor-blink inline-block h-[1.05em] w-[0.55em] translate-y-[2px] bg-ink-2" aria-hidden />}
       </div>
-      {showPreview && <AppPreview scope={s.id} view={app.data} loading={app.loading} device={device} setDevice={setDevice} onTerminal={() => act(() => api("/api/advanced/open", { body: { sessionId: s.id } }), "Opened Terminal.")} copy={copy} />}
+      {showPreview && <AppPreview scope={s.id} view={app.data} loading={app.loading} device={device} setDevice={setDevice} onTerminal={() => openTerminal()} copy={copy} />}
       </div>
 
       <footer className="border-t border-line px-3 py-2 font-mono text-[13px]">

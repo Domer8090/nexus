@@ -238,7 +238,7 @@ struct NewTaskSheet: View {
           Button(busy ? "Sending…" : "Start") { Task { await send() } }
             .buttonStyle(PrimaryButton())
             .disabled(busy || text.trimmingCharacters(in: .whitespaces).isEmpty || projectId.isEmpty)
-            .opacity(busy || text.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
+            .opacity(busy || text.trimmingCharacters(in: .whitespaces).isEmpty || projectId.isEmpty ? 0.5 : 1)
         }
         .padding(20)
       }
@@ -254,7 +254,7 @@ struct NewTaskSheet: View {
         Task {
           var out: [String] = []
           for i in items {
-            if let d = try? await i.loadTransferable(type: Data.self), let img = UIImage(data: d), let j = img.jpegData(compressionQuality: 0.7) {
+            if let d = try? await i.loadTransferable(type: Data.self), let img = UIImage(data: d), let j = shrink(img).jpegData(compressionQuality: 0.7) {
               out.append("data:image/jpeg;base64,\(j.base64EncodedString())")
             }
           }
@@ -262,6 +262,17 @@ struct NewTaskSheet: View {
         }
       }
     }
+  }
+
+  /// Phone photos are 12 MP; 1600 px wide is plenty for an agent and keeps four under the Mac's 12 MB limit.
+  private func shrink(_ img: UIImage, maxSide: CGFloat = 1600) -> UIImage {
+    let side = max(img.size.width, img.size.height)
+    guard side > maxSide else { return img }
+    let k = maxSide / side
+    let size = CGSize(width: (img.size.width * k).rounded(), height: (img.size.height * k).rounded())
+    let f = UIGraphicsImageRendererFormat.default()
+    f.scale = 1
+    return UIGraphicsImageRenderer(size: size, format: f).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
   }
 
   private func send() async {

@@ -49,10 +49,12 @@ function hold(on: boolean) {
     const bin = mac ? which("caffeinate") : null;
     if (!bin) return;
     p.child = spawn(bin, ["-i", "-m", "-s", "-w", String(process.pid)], { stdio: "ignore", shell: false });
-    p.child.on("exit", () => {
+    const off = () => {
       p.child = null;
       p.state.awake = false;
-    });
+    };
+    p.child.on("exit", off);
+    p.child.on("error", off);
     p.state.awake = true;
     audit("power.awake", "on");
   } else if (!on && p.child) {
